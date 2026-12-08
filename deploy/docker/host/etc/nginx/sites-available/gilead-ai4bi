@@ -1,0 +1,145 @@
+server {
+    listen 8080;
+    server_name _;
+    port_in_redirect off;
+    client_max_body_size 50M;
+
+    root /opt/gilead-ai4bi/platform/frontend/dist;
+    index index.html;
+
+    location = /health {
+        proxy_pass http://127.0.0.1:8000/health;
+    }
+
+    location /api/service/ {
+        proxy_pass http://127.0.0.1:8000/api/service/;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_cache off;
+        gzip off;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Accept-Encoding "";
+        add_header X-Accel-Buffering no always;
+        add_header Cache-Control "no-cache, no-transform" always;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 660s;
+        proxy_send_timeout 660s;
+    }
+
+    location /api/ {
+        proxy_buffering off;
+        proxy_pass http://127.0.0.1:8000/api/;
+        proxy_redirect off;
+        proxy_request_buffering off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+        proxy_set_header Host $host:$server_port;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Serve the lab's SPA routes before the legacy AutoBI API proxy.
+    location = /autobi {
+        try_files /index.html =404;
+    }
+
+    location ~ ^/autobi/(?:lab-trace|lab/(?:[0-9]+|trace/[0-9a-fA-F-]+))?/?$ {
+        try_files /index.html =404;
+    }
+
+    location /autobi/ {
+        proxy_pass http://127.0.0.1:8000/api/autobi/;
+        proxy_redirect off;
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+        proxy_set_header Host $host:$server_port;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location ~ /\. {
+        deny all;
+    }
+}
+
+server {
+    listen 3840;
+    server_name _;
+    port_in_redirect off;
+    client_max_body_size 50M;
+
+    root /opt/gilead-ai4bi/platform/frontend/dist-share;
+    index share.html index.html;
+
+    location /api/ {
+        proxy_buffering off;
+        proxy_pass http://127.0.0.1:8000/api/;
+        proxy_redirect off;
+        proxy_request_buffering off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+        proxy_set_header Host $host:$server_port;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /autobi/ {
+        proxy_pass http://127.0.0.1:8000/api/autobi/;
+        proxy_redirect off;
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+        proxy_set_header Host $host:$server_port;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        try_files $uri $uri/ /share.html;
+    }
+
+    location ~ /\. {
+        deny all;
+    }
+}
+
+server {
+    listen 80 default_server;
+    include /etc/nginx/snippets/gilead-workbook-uploads.conf;
+    server_name _;
+    client_max_body_size 12m;
+    location / {
+        proxy_pass http://127.0.0.1:9999;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_buffering off;
+        proxy_read_timeout 660s;
+    }
+}
+server {
+    listen 9000;
+    server_name _;
+    client_max_body_size 55m;
+    location / {
+        proxy_pass http://127.0.0.1:8333;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_request_buffering off;
+    }
+}

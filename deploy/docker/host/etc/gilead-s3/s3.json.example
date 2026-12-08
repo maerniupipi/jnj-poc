@@ -1,0 +1,35 @@
+{
+  "identities": [
+    {
+      "name": "bootstrap",
+      "credentials": [
+        {
+          "accessKey": "__SET_S3_ADMIN_ACCESS_KEY__",
+          "secretKey": "__SET_S3_ADMIN_SECRET_KEY__"
+        }
+      ],
+      "actions": [
+        "Admin",
+        "Read",
+        "Write",
+        "List",
+        "Tagging"
+      ]
+    },
+    {
+      "name": "platform",
+      "credentials": [
+        {
+          "accessKey": "__SET_S3_PLATFORM_ACCESS_KEY__",
+          "secretKey": "__SET_S3_PLATFORM_SECRET_KEY__"
+        }
+      ],
+      "actions": [
+        "Read:gilead-files",
+        "Write:gilead-files",
+        "List:gilead-files",
+        "Tagging:gilead-files"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+Defaults:gilead-deploy-runner env_reset
+Defaults:gilead-deploy-runner secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+gilead-deploy-runner ALL=(root) NOPASSWD: /opt/gilead-compose/deploy-from-git.sh "", /opt/gilead-compose/deploy-from-git.sh --check

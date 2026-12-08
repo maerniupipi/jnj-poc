@@ -1,0 +1,17 @@
+[Unit]
+Description=Gilead AI4BI platform
+After=network.target postgresql.service redis-server.service
+Requires=postgresql.service redis-server.service
+[Service]
+User=gilead-platform
+Group=gilead-platform
+WorkingDirectory=/opt/gilead-ai4bi/platform/backend
+EnvironmentFile=/etc/gilead-ai4bi/platform.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/gilead-ai4bi/venvs/platform/bin/python -m app.runtime
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=60
+UMask=0027
+[Install]
+WantedBy=multi-user.target

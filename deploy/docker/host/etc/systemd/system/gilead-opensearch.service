@@ -1,0 +1,15 @@
+[Unit]
+Description=Gilead OpenSearch
+After=network.target
+[Service]
+User=gilead-search
+Group=gilead-search
+Environment=OPENSEARCH_JAVA_OPTS=-Xms1g\ -Xmx1g
+WorkingDirectory=/opt/gilead-ai4bi/opensearch-3.10.0
+ExecStart=/opt/gilead-ai4bi/opensearch-3.10.0/bin/opensearch
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65535
+UMask=0027
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,30 @@
+stages:
+  - verify
+  - deploy
+
+.production:
+  tags:
+    - gilead-production-deploy
+  variables:
+    GIT_STRATEGY: none
+  only:
+    - master
+  except:
+    - tags
+
+verify_production_access:
+  extends: .production
+  stage: verify
+  script:
+    - /usr/bin/sudo -n /opt/gilead-compose/deploy-from-git.sh --check
+
+deploy_production:
+  extends: .production
+  stage: deploy
+  script:
+    - /usr/bin/sudo -n /opt/gilead-compose/deploy-from-git.sh
+  environment:
+    name: production
+    url: http://10.3.97.198/
+  when: manual
+  allow_failure: false

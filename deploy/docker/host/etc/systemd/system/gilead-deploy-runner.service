@@ -1,0 +1,15 @@
+[Unit]
+Description=GitLab Runner for Gilead production releases
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+WorkingDirectory=/var/lib/gilead-deploy-runner
+ExecStart=/usr/local/libexec/gilead-deploy-runner/gitlab-runner run --config /etc/gilead-deploy-runner/config.toml --working-directory /var/lib/gilead-deploy-runner --user gilead-deploy-runner
+Restart=on-failure
+RestartSec=5s
+KillSignal=SIGQUIT
+TimeoutStopSec=900
+
+[Install]
+WantedBy=multi-user.target

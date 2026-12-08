@@ -1,0 +1,12 @@
+[postgres]
+enabled = true
+hostname = "127.0.0.1"
+port = 5432
+username = "gilead_s3"
+password = "__SET_S3_FILER_DB_PASSWORD__"
+database = "gilead_app"
+schema = "object_store"
+sslmode = "disable"
+createTable = true
+connection_max_idle = 2
+connection_max_open = 6

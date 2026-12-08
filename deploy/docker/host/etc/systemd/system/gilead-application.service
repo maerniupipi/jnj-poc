@@ -1,0 +1,18 @@
+[Unit]
+Description=Gilead AI4BI application
+After=network.target postgresql.service
+Requires=postgresql.service
+[Service]
+User=gilead-app
+Group=gilead-app
+WorkingDirectory=/opt/gilead-ai4bi/application/backend_v2
+EnvironmentFile=/etc/gilead-ai4bi/application.env
+Environment=PYTHONPATH=/opt/gilead-ai4bi/application/backend_v2/src
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStartPre=/opt/gilead-ai4bi/venvs/application/bin/python tools/manage_db.py upgrade
+ExecStart=/opt/gilead-ai4bi/venvs/application/bin/python -m uvicorn xiaoying_quick.app:app --host 127.0.0.1 --port 9999
+Restart=on-failure
+RestartSec=5
+UMask=0027
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+concurrent = 1
+check_interval = 5
+
+[[runners]]
+  name = "gilead-production-deploy"
+  url = "https://newgitlab.digitalchina.com/"
+  token = "__SET_GITLAB_RUNNER_TOKEN__"
+  executor = "shell"
+  shell = "bash"
+  limit = 1
+  builds_dir = "/var/lib/gilead-deploy-runner/builds"
+  cache_dir = "/var/lib/gilead-deploy-runner/cache"

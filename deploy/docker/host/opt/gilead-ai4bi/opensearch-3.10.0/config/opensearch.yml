@@ -1,0 +1,10 @@
+cluster.name: gilead-ai4bi
+node.name: gilead-single
+discovery.type: single-node
+network.host: 127.0.0.1
+http.port: 9200
+transport.port: 9300
+http.host: 127.0.0.1
+path.data: /var/lib/gilead-ai4bi/search
+path.logs: /var/log/gilead-search
+plugins.security.disabled: true
