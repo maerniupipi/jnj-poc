@@ -9,7 +9,7 @@ const route = useRoute()
 const quota = ref(null), error = ref(''), menu = ref(false), area = ref(null), trigger = ref(null)
 let epoch = 0, timer
 const name = computed(() => store.user?.display_name || store.user?.username || '登录')
-const official = computed(() => store.branding?.logo_kind !== 'upload' && (!store.branding?.logo_preset_id || store.branding.logo_preset_id === 'gilead-bi'))
+const official = computed(() => store.branding?.logo_kind !== 'upload' && (!store.branding?.logo_preset_id || store.branding.logo_preset_id === 'jj-medtech'))
 const percent = computed(() => quota.value?.limit ? Math.min(100, 100 * quota.value.used / quota.value.limit) : 0)
 const number = n => Number(n).toLocaleString('zh-CN')
 const quotaLabel = computed(() => quota.value ? '本月 Token 已用 ' + number(quota.value.used) + ' / ' + number(quota.value.limit) : error.value)
@@ -50,7 +50,7 @@ onBeforeUnmount(() => {
     <div class="masthead">
       <router-link to="/workspace" class="identity" aria-label="看板首页">
         <span class="lockup" :class="{ official }">
-          <img :src="official ? '/brand/gilead-logo.png' : store.branding.logo_url" :alt="official ? 'GILEAD' : store.branding.character_name" />
+          <img :src="official ? '/brand/jj-medtech-logo.png' : store.branding.logo_url" :alt="official ? 'J&J' : store.branding.character_name" />
           <span v-if="official" lang="en" class="signature">Creating Possible</span>
         </span>
         <span class="product-name">{{ store.branding?.company_intro || 'Intelligent AskBI' }}</span>

@@ -17,7 +17,7 @@ const router = useRouter()
 const ssoReturnParams = new URLSearchParams(window.location.search)
 const originalTitle = document.title
 const official = computed(() => store.branding?.logo_kind !== 'upload' &&
-  (!store.branding?.logo_preset_id || store.branding.logo_preset_id === 'gilead-bi'))
+  (!store.branding?.logo_preset_id || store.branding.logo_preset_id === 'jj-medtech'))
 const productName = computed(() => store.branding?.company_intro || 'Intelligent AskBI')
 const chatbotId = computed(() => (
   typeof route.query.chatbot === 'string' ? route.query.chatbot : ssoReturnParams.get('chatbot') || ''
@@ -106,8 +106,8 @@ async function submitPassword() {
       <img
         class="brand-logo"
         :class="{ official }"
-        :src="official ? '/brand/gilead-logo.png' : store.branding.logo_url"
-        :alt="official ? 'Gilead' : store.branding.character_name"
+        :src="official ? '/brand/jj-medtech-logo.png' : store.branding.logo_url"
+        :alt="official ? 'J&J' : store.branding.character_name"
       />
       <p class="brand-name">{{ productName }}</p>
     </header>

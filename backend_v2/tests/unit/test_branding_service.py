@@ -26,8 +26,8 @@ class MemoryBrandingRepository:
 
 
 def test_catalog_has_formal_theme_and_three_enterprise_logos() -> None:
-    assert [item.id for item in THEMES] == ["gilead", "azalea", "harbor", "pine", "amber", "slate"]
-    assert logo_by_id("gilead-bi") is not None
+    assert [item.id for item in THEMES] == ["jj", "azalea", "harbor", "pine", "amber", "slate"]
+    assert logo_by_id("jj-medtech") is not None
     assert theme_by_id("harbor") is not None
     assert len(LOGOS) == 3
 
@@ -46,7 +46,7 @@ def test_update_keeps_uploaded_logo_until_preset_is_chosen(tmp_path: Path) -> No
     assert uploaded.logo_kind is LogoKind.UPLOAD
     kept = service.update(
         character_name="小吉",
-        company_intro="吉利德业务助手",
+        company_intro="强生中国业务助手",
         theme_id="pine",
         actor_id="usr_admin",
     )
@@ -54,7 +54,7 @@ def test_update_keeps_uploaded_logo_until_preset_is_chosen(tmp_path: Path) -> No
     assert kept.theme_id == "pine"
     switched = service.update(
         character_name="小吉",
-        company_intro="吉利德业务助手",
+        company_intro="强生中国业务助手",
         theme_id="pine",
         logo_preset_id="enterprise",
         actor_id="usr_admin",

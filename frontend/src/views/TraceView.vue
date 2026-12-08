@@ -62,7 +62,7 @@ const INSPECTOR_TABS = [
   { id: 'timing', label: '耗时' },
 ]
 const LAB_TOOLS = new Set(['recall_lab', 'generate_sql', 'ask_lab'])
-const characterName = computed(() => store.branding?.character_name || 'Gilead BI')
+const characterName = computed(() => store.branding?.character_name || 'J&J Chat BI')
 const KIND_HELP = computed(() => ({
   question: '用户在本轮提出的问题。',
   'clarify-answer': '用户对澄清问题的答复。',

@@ -36,7 +36,7 @@ onBeforeUnmount(() => { document.removeEventListener('keydown', keydown); previo
       <section ref="panel" class="ws-dialog" :class="{ 'ws-editor-dialog': editor }" role="dialog" aria-modal="true" :aria-labelledby="titleId">
         <header class="ws-dialog-head">
           <div>
-            <span v-if="!editor">GILEAD · WORKSPACE</span>
+            <span v-if="!editor">J&J · WORKSPACE</span>
             <h2 :id="titleId">{{ title }}</h2>
             <p v-if="subtitle">{{ subtitle }}</p>
           </div>

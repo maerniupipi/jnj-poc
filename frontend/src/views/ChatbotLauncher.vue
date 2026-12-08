@@ -32,7 +32,7 @@ function manage() {
 <template>
   <main class="launcher">
     <header class="launcher-nav">
-      <div class="launcher-brand"><img :src="store.branding.logo_url || '/brand/gilead-bi.svg'" alt="Gilead BI" /><span><b>{{ store.branding.character_name || 'Gilead BI' }}</b><small>智能业务工作台</small></span></div>
+      <div class="launcher-brand"><img :src="store.branding.logo_url || '/brand/jj-bi.svg'" alt="J&J Chat BI" /><span><b>{{ store.branding.character_name || 'J&J Chat BI' }}</b><small>智能业务工作台</small></span></div>
       <div class="launcher-actions">
         <span v-if="store.token" class="launcher-person">{{ store.user?.display_name || store.user?.username }}</span>
         <button v-if="store.token" class="launcher-link" @click="store.chatbotChooserOpen=false; router.push('/workspace')">看板 <span>↗</span></button>
@@ -44,7 +44,7 @@ function manage() {
 
     <div class="launcher-content">
       <div class="launcher-intro">
-        <div class="launcher-kicker"><span></span> GILEAD INTELLIGENCE</div>
+        <div class="launcher-kicker"><span></span> J&J INTELLIGENCE</div>
         <h1>选择你的<span>业务助手</span></h1>
         <p>从一个问题开始，让数据成为下一步行动的依据。</p>
       </div>
@@ -66,7 +66,7 @@ function manage() {
       <div v-if="!filtered.length && !store.chatbotLoading && !store.chatbotError" class="launcher-empty">{{ search ? '没有匹配的业务助手，换个关键词试试。' : '当前账号还没有可用助手，请联系管理员开放权限。' }}</div>
       <div class="launcher-bottom"><span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m10 2 6 2v5c0 4-6 8-6 8S4 13 4 9V4l6-2Z" /><path d="m7 9 2 2 4-4" /></svg>{{ store.token ? '仅显示当前账号可用的业务助手' : '选择业务助手后，登录你的账号' }}</span><button v-if="current" class="launcher-link" @click="store.chatbotChooserOpen = false">返回 {{ current.name }} →</button></div>
     </div>
-    <footer class="launcher-footer"><span>GILEAD · BUSINESS INTELLIGENCE</span><span>以数据，支持每一个业务决定</span></footer>
+    <footer class="launcher-footer"><span>J&J · BUSINESS INTELLIGENCE</span><span>以数据，支持每一个业务决定</span></footer>
   </main>
 </template>
 

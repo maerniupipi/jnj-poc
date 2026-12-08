@@ -13,7 +13,7 @@ const loading = ref(true)
 const error = ref('')
 const generating = ref(false)
 
-const description = computed(() => report.value?.blurb || '按吉利德销售业绩分析模板，自动核验核心指标并生成图文交互报告。')
+const description = computed(() => report.value?.blurb || '按强生中国销售业绩分析模板，自动核验核心指标并生成图文交互报告。')
 
 async function loadReport() {
   loading.value = true

@@ -1,4 +1,4 @@
-# 吉利德 DDI
+# 强生中国 DDI
 
 lab_id: `actual`
 

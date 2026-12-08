@@ -839,7 +839,7 @@ _MEMORY_CATEGORIES = {
 #: Where a reviewed knowledge candidate should land once approved.
 _REVIEW_TARGETS = {
     "business": "通用业务知识",
-    "actual": "吉利德 DDI 实验室（labs/ddi.md）",
+    "actual": "强生中国 DDI 实验室（labs/ddi.md）",
     "demand": "demand 实验室",
     "ext_simple": "外部市场·简单 实验室",
     "ext_complex": "外部市场·复杂 实验室",

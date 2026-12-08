@@ -61,7 +61,7 @@ def test_every_agent_has_a_code_owned_system_prompt() -> None:
         assert spec.system_prompt.strip(), spec.id
     assert AGENT_BY_ID["main"].system_prompt == MAIN_SYSTEM_PROMPT
     assert AGENT_SYSTEM_PROMPT is MAIN_SYSTEM_PROMPT
-    assert "你是「Gilead BI」" in AGENT_BY_ID["main"].system_prompt
+    assert "你是「J&J Chat BI」" in AGENT_BY_ID["main"].system_prompt
     assert "generate_sql" in AGENT_BY_ID["lab_sql"].system_prompt
     assert "field_recall" in AGENT_BY_ID["bailian"].system_prompt
 

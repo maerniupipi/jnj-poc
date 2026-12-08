@@ -11,7 +11,7 @@ const emit = defineEmits(['ask', 'state'])
 const frame = ref(null)
 const height = ref(1300)
 const channel = `report-${Date.now()}-${Math.random().toString(36).slice(2)}`
-const stateKey = () => props.storageKey || `gilead.bi.report.${props.report.id}.${props.report.revision}`
+const stateKey = () => props.storageKey || `jj.bi.report.${props.report.id}.${props.report.revision}`
 const coverKey = () => `${stateKey()}.cover`
 const coverId = ref('')
 const coverImage = ref('')

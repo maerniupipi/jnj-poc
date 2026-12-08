@@ -44,7 +44,7 @@ async function submitCandidate() {
 <form class="panel candidate-form" @submit.prevent="submitCandidate">
         <div class="form-grid">
           <label class="field"><span>作用域</span><select v-model="form.scope"><option value="business">全局业务</option><option value="domain">指定域</option></select></label>
-          <label v-if="form.scope === 'domain'" class="field"><span>Domain ID</span><input v-model="form.domain_id" required placeholder="吉利德 DDI 域请填 actual（内部 id）" /></label>
+          <label v-if="form.scope === 'domain'" class="field"><span>Domain ID</span><input v-model="form.domain_id" required placeholder="强生中国 DDI 域请填 actual（内部 id）" /></label>
           <label class="field span-2"><span>标题</span><input v-model="form.title" required maxlength="160" placeholder="一句话说明这条知识" /></label>
           <label class="field span-2"><span>知识内容 <em>支持 Markdown</em></span><textarea v-model="form.content" required rows="5" placeholder="写出可复用、无歧义的业务规则或定义。"></textarea></label>
           <label class="field span-2"><span>为什么值得沉淀</span><textarea v-model="form.rationale" required rows="3" placeholder="说明适用场景与复用价值。"></textarea></label>

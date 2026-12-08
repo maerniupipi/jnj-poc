@@ -141,7 +141,7 @@ class LabConnectionService:
 
     def pairs(self):
         profile = self._profiles()["bootcamp"]
-        return {"name": "吉利德AI平台", "endpoint_url": profile["endpoint_url"],
+        return {"name": "强生中国AI平台", "endpoint_url": profile["endpoint_url"],
                 "configured": bool(profile.get("authorization_secret_ref")),
                 "pairs": [{"id": key, "name": value.get("name", key),
                            "recall": value["recall_api_access_id"], "sql": value["api_access_id"]}

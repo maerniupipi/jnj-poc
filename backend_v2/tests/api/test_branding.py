@@ -19,14 +19,14 @@ def test_public_branding_defaults_to_enterprise_identity(client: TestClient) -> 
     response = client.get("/api/v2/branding")
     assert response.status_code == 200
     body = response.json()
-    assert body["character_name"] == "Gilead BI"
+    assert body["character_name"] == "J&J Chat BI"
     assert body["company_intro"] == "Intelligent AskBI"
-    assert body["theme_id"] == "gilead"
+    assert body["theme_id"] == "jj"
     assert body["logo_kind"] == "preset"
-    assert body["logo_url"] == "/brand/gilead-logo.png"
+    assert body["logo_url"] == "/brand/jj-medtech-logo.png"
     assert len(body["themes"]) == 6
     assert len(body["logos"]) == 3
-    assert body["tokens"]["accent"] == "#c6093b"
+    assert body["tokens"]["accent"] == "#eb1700"
 
 
 def test_only_admin_can_update_branding(
@@ -72,7 +72,7 @@ def test_unknown_theme_is_rejected(
         headers=auth_headers("theme-admin"),
         json={
             "character_name": "小吉",
-            "company_intro": "吉利德业务助手",
+            "company_intro": "强生中国业务助手",
             "theme_id": "rainbow",
         },
     )

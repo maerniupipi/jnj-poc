@@ -1,16 +1,16 @@
 export const DEFAULT_BRANDING = {
-  character_name: 'Gilead BI',
+  character_name: 'J&J Chat BI',
   company_intro: 'Intelligent AskBI',
-  theme_id: 'gilead',
+  theme_id: 'jj',
   logo_kind: 'preset',
-  logo_preset_id: 'gilead-bi',
-  logo_url: '/brand/gilead-logo.png',
+  logo_preset_id: 'jj-medtech',
+  logo_url: '/brand/jj-medtech-logo.png',
   tokens: {
-    accent: '#c6093b',
-    'accent-dark': '#89132c',
-    'accent-soft': '#fbeef1',
-    'accent-rgb': '198, 9, 59',
-    'accent-glow-rgb': '198, 9, 59',
+    accent: '#eb1700',
+    'accent-dark': '#b31200',
+    'accent-soft': '#fdeae6',
+    'accent-rgb': '235, 23, 0',
+    'accent-glow-rgb': '235, 23, 0',
     plum: '#242630',
     'plum-rgb': '36, 38, 48',
     navy: '#203662',
@@ -49,7 +49,7 @@ export function applyBrandingToDocument(branding = DEFAULT_BRANDING) {
   const icon = document.querySelector('link[rel="icon"]')
   if (icon && branding.logo_url) {
     icon.href = branding.logo_url === DEFAULT_BRANDING.logo_url
-      ? new URL('./assets/gilead-favicon.ico', import.meta.url).href
+      ? new URL('./assets/jj-favicon.ico', import.meta.url).href
       : branding.logo_url
   }
 }

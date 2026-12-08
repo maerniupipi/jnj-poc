@@ -122,8 +122,8 @@ const modeLocked = computed(() => (
   || workbookUploading.value
 ))
 const canStop = computed(() => store.busy || hasStoppableRun())
-const characterName = computed(() => xlsxMode.value ? chatbot.value.name : store.branding?.character_name || 'Gilead BI')
-const logoUrl = computed(() => store.branding?.logo_url || '/brand/gilead-logo.png')
+const characterName = computed(() => xlsxMode.value ? chatbot.value.name : store.branding?.character_name || 'J&J Chat BI')
+const logoUrl = computed(() => store.branding?.logo_url || '/brand/jj-medtech-logo.png')
 
 const composerPlaceholder = computed(() => {
   if (previewMode.value) return '样式预览中，不能发送'

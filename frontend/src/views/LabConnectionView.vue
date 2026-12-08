@@ -12,7 +12,7 @@ async function save() {
   catch(e) { error.value=e.message } finally { busy.value=false }
 }
 </script>
-<template><main class="pair-page"><header><div><h1>实验室连接</h1><p>吉利德 AI 平台</p></div></header>
+<template><main class="pair-page"><header><div><h1>实验室连接</h1><p>强生中国 AI 平台</p></div></header>
 <form @submit.prevent="save">
   <section><h2>平台连接</h2><label>服务地址<input v-model.trim="endpoint" required type="url" /></label>
   <label>服务密钥<input v-model.trim="token" autocomplete="new-password" type="password" :placeholder="configured ? '已配置，留空可继续使用' : '输入服务密钥'" /></label></section>

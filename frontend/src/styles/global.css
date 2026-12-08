@@ -27,8 +27,8 @@
   --radius: 16px;
   --radius-lg: 24px;
   --radius-pill: 999px;
-  --body-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
-  --display-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+  --body-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --display-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --mono-font: "SF Mono", ui-monospace, Menlo, monospace;
 }
 
@@ -889,7 +889,7 @@ details pre { background: #252026; color: #e8dfe5; font-size: 9px; margin-top: 6
   .trace-metrics > div:nth-child(n+3) { border-top: 1px solid var(--line); }
 }
 
-/* Gilead: a light, material-based business workspace. */
+/* J&J Chat BI: a light, material-based business workspace. */
 .app { grid-template-columns: 240px minmax(0,1fr); background: var(--bg); }
 .main { background: var(--bg); padding: 12px 12px 12px 0; }
 .chat-shell { border: 1px solid #e8e8ed; border-radius: 24px; overflow: hidden; background: #ffffffb8; box-shadow: 0 3px 18px #24263003; }

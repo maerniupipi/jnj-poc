@@ -26,7 +26,7 @@ const watermarkStyle = computed(() => {
 
 <template>
   <router-view v-if="route.name === 'login'" />
-  <div v-else-if="store.token" class="app gilead-shell">
+  <div v-else-if="store.token" class="app jj-shell">
     <AccountBar />
     <div class="shell-body" :class="{ management: route.meta.roles?.length && canRenderRoute }">
       <Sidebar v-if="showSidebar" :management="Boolean(route.meta.roles?.length)" />
@@ -40,7 +40,7 @@ const watermarkStyle = computed(() => {
 </template>
 
 <style scoped>
-.gilead-shell { display: flex; flex-direction: column; height: 100%; background: var(--paper); }
+.jj-shell { display: flex; flex-direction: column; height: 100%; background: var(--paper); }
 .shell-body { display: flex; flex: 1; min-height: 0; min-width: 0; }
 .shell-body > .main { flex: 1; padding: 0; background: #f7f7f8; }
 .global-watermark {

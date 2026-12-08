@@ -16,7 +16,7 @@ from PIL import Image as PillowImage
 from xiaoying_quick.application.document_exports import VISUAL_TABLE_ROWS
 from xiaoying_quick.shared.errors import ValidationFailed
 
-ACCENT = "B82C43"
+ACCENT = "EB1700"
 INK = "242630"
 MUTED = "727581"
 PALE = "F5F5F8"

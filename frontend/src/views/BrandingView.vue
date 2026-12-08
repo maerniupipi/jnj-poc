@@ -14,7 +14,7 @@ const form = reactive({
   theme_id: 'azalea',
   logo_kind: 'preset',
   logo_preset_id: 'xiaoying',
-  logo_url: '/brand/gilead-logo.png',
+  logo_url: '/brand/jj-medtech-logo.png',
 })
 
 const themes = computed(() => store.branding.themes || [])
@@ -22,9 +22,9 @@ const logos = computed(() => store.branding.logos || [])
 const currentTheme = computed(() => themes.value.find(item => item.id === form.theme_id) || themes.value[0])
 const previewLogo = computed(() => {
   if (form.logo_kind === 'upload' && form.logo_url) return form.logo_url
-  return logos.value.find(item => item.id === form.logo_preset_id)?.url || form.logo_url || '/brand/gilead-logo.png'
+  return logos.value.find(item => item.id === form.logo_preset_id)?.url || form.logo_url || '/brand/jj-medtech-logo.png'
 })
-const previewName = computed(() => form.character_name.trim() || 'Gilead BI')
+const previewName = computed(() => form.character_name.trim() || 'J&J Chat BI')
 const previewIntro = computed(() => form.company_intro.trim() || '业务助手')
 
 function hydrate(payload) {
@@ -33,7 +33,7 @@ function hydrate(payload) {
   form.theme_id = payload.theme_id || 'azalea'
   form.logo_kind = payload.logo_kind || 'preset'
   form.logo_preset_id = payload.logo_preset_id || 'xiaoying'
-  form.logo_url = payload.logo_url || '/brand/gilead-logo.png'
+  form.logo_url = payload.logo_url || '/brand/jj-medtech-logo.png'
 }
 
 function previewDocument() {
@@ -144,11 +144,11 @@ onUnmounted(() => {
           <div class="form-grid">
             <label class="field">
               <span>人物名称</span>
-              <input v-model="form.character_name" maxlength="32" placeholder="例如：Gilead BI" />
+              <input v-model="form.character_name" maxlength="32" placeholder="例如：J&J Chat BI" />
             </label>
             <label class="field">
               <span>公司介绍</span>
-              <input v-model="form.company_intro" maxlength="64" placeholder="例如：吉利德业务助手" />
+              <input v-model="form.company_intro" maxlength="64" placeholder="例如：强生中国业务助手" />
             </label>
           </div>
         </section>

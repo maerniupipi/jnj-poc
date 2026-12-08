@@ -1,4 +1,4 @@
-# Gilead AI4BI Backend
+# 强生中国 AI4BI Backend
 
 FastAPI + ReAct Agent，提供数据库问数、个人 XLSX 问数、澄清、图表、看板、导出和后台管理。
 

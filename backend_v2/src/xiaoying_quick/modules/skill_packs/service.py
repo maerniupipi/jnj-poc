@@ -40,7 +40,7 @@ class SkillPackService:
         self._add_seed(
             SkillPackRecord(
                 id=DDI_REPORT_SKILL_ID,
-                name="吉利德销售业绩分析报告",
+                name="强生中国销售业绩分析报告",
                 type=SkillPackType.DATA_INSIGHT,
                 prompt=read_pack_template("ddi-sales-report"),
                 blurb="按销售业绩报告模板分析已结算销售、增长与缺口、DDI 日纯销和下期跟进。",

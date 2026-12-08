@@ -54,10 +54,10 @@ def _tokens(
 
 THEMES: tuple[ThemePreset, ...] = (
     ThemePreset(
-        id="gilead", name="吉利德红", description="吉利德品牌红，搭配轻盈浅色材质与清晰的数据层次。",
+        id="jj", name="J&J 红", description="J&J MedTech 品牌红，搭配轻盈浅色材质与清晰的数据层次。",
         tokens=_tokens(
-            accent="#c6093b", accent_dark="#89132c", accent_soft="#fbeef1",
-            accent_rgb="198, 9, 59", accent_glow_rgb="198, 9, 59",
+            accent="#eb1700", accent_dark="#b31200", accent_soft="#fdeae6",
+            accent_rgb="235, 23, 0", accent_glow_rgb="235, 23, 0",
             plum="#242630", plum_rgb="36, 38, 48", bg="#f5f5f7",
             ink="#242630", ink_2="#686a75", ink_3="#888a95", composer_bg="#ffffff",
         ),
@@ -160,14 +160,14 @@ THEMES: tuple[ThemePreset, ...] = (
 )
 
 LOGOS: tuple[LogoPreset, ...] = (
-    LogoPreset("gilead-bi", "GILEAD", "吉利德标准品牌标识", "/brand/gilead-logo.png"),
+    LogoPreset("jj-medtech", "J&J MedTech", "J&J MedTech 品牌字标", "/brand/jj-medtech-logo.png"),
     LogoPreset("enterprise", "企业顾问", "深蓝方形分析标识", "/brand/enterprise.svg"),
     LogoPreset("analytics", "数据洞察", "青色数据分析标识", "/brand/analytics.svg"),
 )
 
-DEFAULT_THEME_ID = "gilead"
-DEFAULT_LOGO_ID = "gilead-bi"
-DEFAULT_CHARACTER_NAME = "Gilead BI"
+DEFAULT_THEME_ID = "jj"
+DEFAULT_LOGO_ID = "jj-medtech"
+DEFAULT_CHARACTER_NAME = "J&J Chat BI"
 DEFAULT_COMPANY_INTRO = "Intelligent AskBI"
 
 _THEME_BY_ID = {item.id: item for item in THEMES}

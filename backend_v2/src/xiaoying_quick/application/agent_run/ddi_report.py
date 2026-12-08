@@ -9,7 +9,7 @@ import re
 SUMMARY = "[[DDI_SUMMARY]]"
 PERIODS = "[[DDI_PERIODS]]"
 DRIVERS = "[[DDI_DRIVERS]]"
-DEFAULT_REQUEST = "请按吉利德销售业绩分析报告模板生成 DDI 报告。使用最近有已结算月度数据的月份、当前账号可见的全部业务范围，以人民币万元展示。"
+DEFAULT_REQUEST = "请按强生中国销售业绩分析报告模板生成 DDI 报告。使用最近有已结算月度数据的月份、当前账号可见的全部业务范围，以人民币万元展示。"
 _INPUT_COLUMNS = tuple(frozenset(schema.split()) for schema in (
     "report_month", "year_month actual_wan target_wan", "year_month brand province actual_wan target_wan",
     "day_count first_day last_day", "record_count earliest_date latest_date",
@@ -220,11 +220,11 @@ def render_sales_evidence(draft, tables, unit="万元", question=""):
     if len(sections) != 5 or any(tag not in sections[i][1] for i, tag in enumerate((SUMMARY, PERIODS, DRIVERS))):
         raise ValueError("请输出模板的五个二级标题，前三节分别包含 " + "、".join((SUMMARY, PERIODS, DRIVERS)) + "。")
     period = f"{month // 100}年{month % 100}月"
-    scope = question.removeprefix("请按吉利德销售业绩分析报告模板生成 DDI 报告。").strip()
+    scope = question.removeprefix("请按强生中国销售业绩分析报告模板生成 DDI 报告。").strip()
     if not scope or scope.startswith("使用最近有已结算月度数据的月份、当前账号可见的全部业务范围"):
         scope = "当前账号可见的全部业务范围"
     scope = re.sub(r"[\r\n]+", " ", scope)
-    header = f"# 吉利德销售业绩分析报告\n\n{period} · {'人民币万元' if unit == '万元' else unit}\n\n查询范围及要求：{scope}\n\n数据来源：月度结算业绩和 DDI 日纯销明细。"
+    header = f"# 强生中国销售业绩分析报告\n\n{period} · {'人民币万元' if unit == '万元' else unit}\n\n查询范围及要求：{scope}\n\n数据来源：月度结算业绩和 DDI 日纯销明细。"
     if coverage is None:
         daily = f"{period}在所选范围内没有日纯销明细。累计纯销额、目标完成率、参考进度和进度差均为“—”。"
         takeaway = "本月缺少 DDI 日纯销记录，下一步核对当月明细的采集范围。"

@@ -109,7 +109,7 @@ def save_connection(
     body: LabConnectionUpdate, service: ServiceDep, admin: AdminPrincipal
 ) -> dict[str, object]:
     if service.pairs()["pairs"]:
-        raise ValidationFailed("请使用吉利德AI平台的成对实验室配置")
+        raise ValidationFailed("请使用强生中国AI平台的成对实验室配置")
     return service.save(body.model_dump(exclude_none=True), actor_id=admin.user_id)
 
 

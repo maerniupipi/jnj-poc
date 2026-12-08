@@ -37,7 +37,7 @@ function trendOption() {
   const dates = [0, ...checkpoints, days]
   return {
     animation: false,
-    color: ['#c6093b', '#858793'],
+    color: ['#eb1700', '#858793'],
     grid: { left: 44, right: 18, top: 10, bottom: 24 },
     tooltip: { trigger: 'axis', renderMode: 'richText', confine: true, valueFormatter: value => value == null ? '—' : number(Array.isArray(value) ? value.at(-1) : value) + ' 万元' },
     xAxis: { type: 'value', min: 0, max: days, interval: 5, axisLabel: { fontSize: 10, color: '#767783', formatter: day => day === 0 ? '月初' : day % 5 === 0 ? day + '日' : '', hideOverlap: true }, axisLine: { lineStyle: { color: '#dedde1' } }, axisTick: { show: false }, splitLine: { show: false } },
@@ -64,7 +64,7 @@ function targetOption() {
       itemStyle: { borderRadius: [0, 6, 6, 0] },
       label: { show: true, position: 'right', formatter: ({ value }) => percent(value) },
       data: [
-        { value: rate.value, itemStyle: { color: '#c6093b' } },
+        { value: rate.value, itemStyle: { color: '#eb1700' } },
         { value: reference.value, itemStyle: { color: '#858793' } },
       ],
     }],

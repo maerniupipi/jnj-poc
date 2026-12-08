@@ -68,7 +68,7 @@ def test_seed_catalog_contains_only_the_sales_performance_report() -> None:
     service.ensure_seeded()
     packs = service.list_packs()
     assert [(pack.id, pack.name) for pack in packs] == [
-        ("ddi_sales_report", "吉利德销售业绩分析报告")
+        ("ddi_sales_report", "强生中国销售业绩分析报告")
     ]
 
 

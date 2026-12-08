@@ -1,7 +1,7 @@
 export const DDI_REPORT_SKILL = 'ddi_sales_report'
 
 export function ddiReportQuestion(scope = '') {
-  return '请按吉利德销售业绩分析报告模板生成 DDI 报告。' +
+  return '请按强生中国销售业绩分析报告模板生成 DDI 报告。' +
     (scope.trim() || '使用最近有已结算月度数据的月份、当前账号可见的全部业务范围，以人民币万元展示。')
 }
 

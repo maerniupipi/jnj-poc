@@ -1,4 +1,4 @@
-# Gilead AI4BI
+# 强生中国 AI4BI
 
 医药经营分析应用，包含 Vue 前端、FastAPI 后端与 ReAct Agent。默认同时提供两个入口：
 
@@ -176,7 +176,7 @@ cd backend_v2
 
 ## 5. 生产部署
 
-吉利德生产主机采用 Docker Compose。应用和平台的环境文件、七个服务的配置以及发布步骤见 [Docker 运维手册](deploy/docker/README.md)。
+强生中国生产主机采用 Docker Compose。应用和平台的环境文件、七个服务的配置以及发布步骤见 [Docker 运维手册](deploy/docker/README.md)。
 
 推荐反向代理提供 HTTPS；应用静态资源与 API 可由一个 FastAPI 服务提供。
 
