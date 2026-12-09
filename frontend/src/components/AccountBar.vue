@@ -65,6 +65,7 @@ onBeforeUnmount(() => {
           <div v-if="menu" class="profile-menu">
             <b>{{ store.user?.username }}</b>
             <span>{{ quotaLabel || '正在读取额度' }}</span>
+            <button type="button" @click="menu = false; store.memoryOpen = true"><NavIcon name="memory" />我的记忆</button>
             <button type="button" @click="menu = false; $router.push('/my-skills')"><NavIcon name="pack" />我的 Skill</button>
             <button type="button" @click="menu = false; logout()"><NavIcon name="logout" />退出登录</button>
           </div>
@@ -80,7 +81,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .product-header { flex: none; position: relative; z-index: 30; background: #fff; }
-.masthead { height: 76px; padding: 0 clamp(16px, 2.8vw, 52px); display: flex; align-items: center; justify-content: space-between; gap: 16px; color: #fff; background: linear-gradient(100deg, #c31e40, #a81632 54%, #861328); }
+.masthead { height: 76px; padding: 0 clamp(16px, 2.8vw, 52px); display: flex; align-items: center; justify-content: space-between; gap: 16px; color: #fff; background: linear-gradient(100deg, #f32a0c, #eb1700 54%, #c31300); }
 .identity, .account-area, .account-trigger { display: flex; align-items: center; }
 .identity { gap: 22px; text-decoration: none; color: inherit; min-width: 0; }
 .lockup { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
@@ -98,7 +99,7 @@ onBeforeUnmount(() => {
 .account-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-caret { width: 12px; height: 12px; transform: rotate(90deg); }
 .ring { height: 33px; width: 33px; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(white var(--usage), #ffffff55 0); }
-.ring > span { width: 27px; height: 27px; border: 2px solid #90182e; border-radius: 50%; display: grid; place-items: center; background: #fff8f9; color: var(--accent-dark); font-size: 12px; }
+.ring > span { width: 27px; height: 27px; border: 2px solid #b31200; border-radius: 50%; display: grid; place-items: center; background: #fff8f7; color: var(--accent-dark); font-size: 12px; }
 .profile-menu { position: absolute; z-index: 3; top: calc(100% + 9px); right: 0; width: max-content; max-width: 88vw; color: var(--ink); display: grid; gap: 7px; background: white; border: 1px solid var(--line); border-radius: 12px; padding: 15px 18px 10px; box-shadow: var(--shadow-lg); }
 .profile-menu span { color: var(--ink-2); font-size: 12px; }
 .profile-menu button { display: flex; align-items: center; gap: 8px; margin-top: 4px; padding: 9px 0 1px; border: none; border-top: 1px solid var(--line); background: white; text-align: left; font-size: 13px; }

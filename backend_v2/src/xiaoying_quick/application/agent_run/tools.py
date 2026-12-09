@@ -762,7 +762,7 @@ def build_knowledge_read_tool(root: Path) -> ToolSpec:
         if base not in target.parents and target != base:
             return ToolCallResult(ok=False, output="path 必须位于知识目录内。")
         if target.suffix != ".md" or not target.is_file():
-            # The model often guesses a short path ("labs/ddi.md") while the
+            # The model often guesses a short path ("labs/surgery.md") while the
             # doc lives under a nested folder; resolve by suffix/name instead
             # of failing, so reading knowledge never burns a step.
             needle = relative.replace("\\", "/")
@@ -772,7 +772,7 @@ def build_knowledge_read_tool(root: Path) -> ToolSpec:
                 if item.name == Path(needle).name
                 or _rel_to_base(item).endswith(needle)
             )
-            # lab_id may be used as a filename (compat id "actual" → labs/ddi.md).
+            # lab_id may be used as a filename (compat id "actual" → labs/surgery.md).
             if not matches:
                 from xiaoying_quick.modules.knowledge.lab_catalog import match_lab_document
 
@@ -792,7 +792,7 @@ def build_knowledge_read_tool(root: Path) -> ToolSpec:
                     ok=False,
                     output=(
                         "目标不存在或不是 markdown 知识文档。"
-                        "本 POC 实验室文档请读 labs/ddi.md。"
+                        "本 POC 实验室文档请读 labs/surgery.md。"
                     ),
                 )
             target = matches[0].resolve()
@@ -820,7 +820,7 @@ def build_knowledge_read_tool(root: Path) -> ToolSpec:
             "properties": {
                 "path": {
                     "type": "string",
-                    "description": "知识目录内的相对路径（如 labs/ddi.md）；留空表示列出目录",
+                    "description": "知识目录内的相对路径（如 labs/surgery.md）；留空表示列出目录",
                 },
             },
         },
@@ -828,18 +828,27 @@ def build_knowledge_read_tool(root: Path) -> ToolSpec:
     )
 
 
+#: Category keys the memory tool may write; the section each one renders
+#: under in the memory document lives in ``memory_document.CATEGORY_SECTIONS``.
 _MEMORY_CATEGORIES = {
-    "preference": "个人偏好",
-    "scope": "默认口径",
-    "metric_definition": "指标定义",
-    "terminology": "术语词表",
-    "recent": "最近关注",
+    "address": "称呼",
+    "about": "关于我",
+    "preference": "偏好",
+    "convention": "口径约定",
+    "ongoing": "在做的事",
+}
+_MEMORY_CATEGORY_HINTS = {
+    "address": "address=用户希望你怎么称呼他（「叫我…」「称呼我…」）",
+    "about": "about=用户的身份、岗位、职责范围（「我负责…」「我是…」）",
+    "preference": "preference=回答与展示偏好（「以后都…」「先给结论」「金额用元」）",
+    "convention": "convention=取数口径与计算约定（「记住按…算」「库存分配按 FEFO」）",
+    "ongoing": "ongoing=用户近期在做的事（「最近在核对…」）",
 }
 
 #: Where a reviewed knowledge candidate should land once approved.
 _REVIEW_TARGETS = {
     "business": "通用业务知识",
-    "actual": "强生中国 DDI 实验室（labs/ddi.md）",
+    "actual": "强生外科销售实验室（labs/surgery.md）",
     "demand": "demand 实验室",
     "ext_simple": "外部市场·简单 实验室",
     "ext_complex": "外部市场·复杂 实验室",
@@ -1038,11 +1047,12 @@ def build_memory_save_tool() -> ToolSpec:
     return ToolSpec(
         name="memory_save",
         description=(
-            "知识沉淀：把用户声明的默认口径、偏好、指标定义或纠偏持久化为可复用知识。"
-            "scope=personal 直接写入提问者个人记忆（立即生效）；"
+            "知识沉淀：把用户声明的称呼、身份职责、偏好、口径约定或纠偏持久化为可复用知识。"
+            "用户一说「记住…」「以后都…」「叫我…」「我负责…」就必须调用本工具，不要只口头确认。"
+            "scope=personal 直接写入提问者个人记忆（立即生效，之后每次回答前都会读取）；"
             "scope=review 提交知识审核队列（共享口径/指标定义，人工审核后生效），"
             "并用 target 指定去向（business 或对应实验室）。"
-            "只沉淀有复用价值的口径，不要沉淀一次性数字。"
+            "只沉淀有复用价值的内容，不要沉淀一次性数字。"
         ),
         parameters={
             "type": "object",
@@ -1050,18 +1060,23 @@ def build_memory_save_tool() -> ToolSpec:
                 "scope": {
                     "type": "string",
                     "enum": ["personal", "review"],
-                    "description": "personal=仅该用户的偏好/习惯；review=共享业务口径/指标定义",
+                    "description": (
+                        "personal=仅该用户的称呼/身份/偏好/习惯；review=共享业务口径/指标定义"
+                    ),
                 },
                 "content": {
                     "type": "string",
                     "description": (
-                        "完整口径描述：脱离对话上下文也能读懂，含适用范围（产品/时间/机构等）"
+                        "完整口径描述：脱离对话上下文也能读懂，含适用范围（产品/时间/机构等）；"
+                        "称呼写成「称呼：罗氏小伙伴」。"
                     ),
                 },
                 "category": {
                     "type": "string",
                     "enum": list(_MEMORY_CATEGORIES),
-                    "description": "scope=personal 时的分类，默认 preference",
+                    "description": (
+                        "scope=personal 时的栏目：" + "；".join(_MEMORY_CATEGORY_HINTS.values())
+                    ),
                 },
                 "title": {
                     "type": "string",

@@ -187,13 +187,16 @@ def test_query_context_uses_only_owner_files_and_freezes_selected_sources(
         service = build_agent_service(
             database, app, run_id=run.id, principal=IdentityService.principal_from_user(owner)
         )
+        # The XLSX assistant reads and writes the asker's memory like every
+        # other assistant; memory_save is the write half.
         assert set(service._tools.names()) == {
             "inspect_workbook", "query_db", "export_xlsx", "ask_user",
-            "present_chart",
+            "present_chart", "memory_save",
         }
         prompt = service._system_prompt()
         assert "实验室" not in prompt
         assert "医药经营" in prompt
+        assert "个人记忆" in prompt
         query = service._tool_dependencies['query_db']
         assert service._tool_dependencies['lab_provider'] == 'xlsx'
         table = own['sheets'][0]['table']

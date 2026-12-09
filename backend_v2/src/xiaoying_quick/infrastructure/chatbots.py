@@ -132,7 +132,7 @@ class ChatbotStore:
         return cls._xlsx_seed() | {
             "id": "combined",
             "name": "组合问数助手",
-            "description": "把工作簿中的计划、名单或指标与 DDI 实验室的业务数据放在同一次分析中。",
+            "description": "把工作簿中的计划、名单或指标与外科销售实验室的业务数据放在同一次分析中。",
             "lab_ids": ["actual"],
         }
 

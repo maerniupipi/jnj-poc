@@ -53,6 +53,8 @@ export const store = reactive({
   reviewPending: 0,
   toast: '',
   models: [],
+  // The「我的记忆」panel is reachable from the account menu on any page.
+  memoryOpen: false,
   // Chat composer mode survives route changes (e.g. 对话 ↔ 运行轨迹).
   insightMode: false,
   insightSkill: {

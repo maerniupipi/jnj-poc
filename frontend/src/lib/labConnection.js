@@ -1,5 +1,5 @@
 export const LABS = [
-  { lab_id: 'actual', name: '强生中国 DDI', description: 'DDI 销售金额/数量、达成、同环比、MTD' },
+  { lab_id: 'actual', name: '强生外科销售', description: 'IMS/NTS 实际与计划、达成、同比、VBP、LT、NCS、渗透率' },
   { lab_id: 'demand', name: 'Demand', description: '需求计划与预测分析' },
   { lab_id: 'ext_simple', name: '外部数据 · 简单', description: '外部数据的基础查询' },
   { lab_id: 'ext_complex', name: '外部数据 · 复杂', description: '外部数据的综合分析' },

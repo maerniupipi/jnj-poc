@@ -1,50 +1,71 @@
 // The memory store keeps one row per remembered fact so each can be versioned,
 // cited and revoked on its own. The page shows those rows as the one document
-// they add up to — a heading per category, a bullet per fact — and turns an
+// they add up to — a heading per section, a bullet per fact — and turns an
 // edited document back into row-level writes, so editing a bullet keeps that
 // row's history instead of replacing it with a new row.
+//
+// The document has fixed sections (称呼 / 关于我 / 偏好 / 口径约定 / 在做的事).
+// Several storage keys render under one section: rows written by older versions
+// (scope, metric_definition, terminology, recent) keep their key and history but
+// appear where the reader expects them.
 
-export const CATEGORY_LABELS = {
-  preference: '偏好',
-  metric_definition: '指标口径',
-  scope: '默认范围',
-  terminology: '术语',
-  recent: '最近提问',
+export const SECTION_ORDER = ['称呼', '关于我', '偏好', '口径约定', '在做的事']
+
+// Heading a new row is filed under when the user types below it.
+export const SECTION_KEYS = {
+  称呼: 'address',
+  关于我: 'about',
+  偏好: 'preference',
+  口径约定: 'convention',
+  在做的事: 'ongoing',
 }
 
-const CATEGORY_KEYS = Object.fromEntries(
-  Object.entries(CATEGORY_LABELS).map(([key, label]) => [label, key]),
-)
-const CATEGORY_ORDER = Object.keys(CATEGORY_LABELS)
+export const CATEGORY_SECTIONS = {
+  address: '称呼',
+  about: '关于我',
+  preference: '偏好',
+  convention: '口径约定',
+  scope: '口径约定',
+  metric_definition: '口径约定',
+  terminology: '口径约定',
+  ongoing: '在做的事',
+  recent: '在做的事',
+}
 
-export const TEMPLATE = `## 偏好
-- 例：回答先给结论，再列口径和过滤条件。
+// Kept for callers that used the old name.
+export const CATEGORY_LABELS = CATEGORY_SECTIONS
 
-## 指标口径
-- 例：销售额默认指人民币出库金额，不含税。
+export const TEMPLATE = `## 称呼
+- 例：叫我小罗
 
-## 默认范围
-- 例：没有指明时间时，默认按当年 YTD。
+## 关于我
+- 例：负责华东区和 CL，周报给 Lucy 看
 
-## 术语
-- 例：我说“大盘”指全国合计，不是所在辖区。
+## 偏好
+- 例：金额一律用元（原表千元按 ×1000 换算）
 
-## 最近提问
-- 例：问过的业务问题会出现在这里。
+## 口径约定
+- 例：库存分配按 FEFO 原则
+
+## 在做的事
+- 例：在核对瑞明效期要求与可用库存，评估能否满足供应
 `
 
-export function categoryLabel(category) {
-  return CATEGORY_LABELS[category] || category
+export function sectionLabel(category) {
+  return CATEGORY_SECTIONS[category] || category
+}
+
+export const categoryLabel = sectionLabel
+
+function sectionRank(label) {
+  const index = SECTION_ORDER.indexOf(label)
+  return index === -1 ? SECTION_ORDER.length : index
 }
 
 export function sortEntries(entries) {
-  const rank = (category) => {
-    const index = CATEGORY_ORDER.indexOf(category)
-    return index === -1 ? CATEGORY_ORDER.length : index
-  }
   return [...entries].sort(
     (left, right) =>
-      rank(left.category) - rank(right.category) ||
+      sectionRank(sectionLabel(left.category)) - sectionRank(sectionLabel(right.category)) ||
       String(left.created_at).localeCompare(String(right.created_at)),
   )
 }
@@ -52,11 +73,12 @@ export function sortEntries(entries) {
 export function compose(entries) {
   const lines = []
   let heading = null
-  for (const entry of entries) {
-    if (entry.category !== heading) {
-      heading = entry.category
+  for (const entry of sortEntries(entries)) {
+    const label = sectionLabel(entry.category)
+    if (label !== heading) {
+      heading = label
       if (lines.length) lines.push('')
-      lines.push(`## ${categoryLabel(heading)}`)
+      lines.push(`## ${label}`)
     }
     const [first, ...rest] = entry.content.split('\n')
     lines.push(`- ${first}`)
@@ -69,12 +91,12 @@ export function compose(entries) {
 // outside any heading lands in 偏好, which is what the write API defaults to.
 export function parse(markdown) {
   const items = []
-  let category = CATEGORY_ORDER[0]
+  let category = SECTION_KEYS.偏好
   for (const raw of String(markdown).split('\n')) {
     const heading = raw.match(/^#{1,4}\s+(.+?)\s*$/)
     if (heading) {
       const title = heading[1].replace(/\s*#+\s*$/, '')
-      category = CATEGORY_KEYS[title] || title.slice(0, 64)
+      category = SECTION_KEYS[title] || title.slice(0, 64)
       continue
     }
     const bullet = raw.match(/^\s{0,3}[-*]\s+(.+?)\s*$/)
@@ -93,7 +115,9 @@ export function parse(markdown) {
 // Matching a bullet back to its row is what decides whether an edit keeps that
 // row's history or starts a new row. Untouched text claims its own row first, so
 // reordering a section rewrites nothing; whatever is left over is matched by
-// position within its category, which is how an edit in place stays an edit.
+// position within its section, which is how an edit in place stays an edit.
+// Rows are pooled by section, not by storage key: a legacy `scope` row edited
+// under 口径约定 is updated in place and keeps its key and history.
 //
 // The one thing position cannot tell apart is deleting one bullet and adding an
 // unrelated one — that reads as an edit, and the deleted text ends up in the new
@@ -102,13 +126,14 @@ export function parse(markdown) {
 export function reconcile(wanted, existing) {
   const pools = new Map()
   for (const entry of existing) {
-    if (!pools.has(entry.category)) pools.set(entry.category, [])
-    pools.get(entry.category).push(entry)
+    const section = sectionLabel(entry.category)
+    if (!pools.has(section)) pools.set(section, [])
+    pools.get(section).push(entry)
   }
   const claimed = new Set()
   const matches = new Map()
   for (const item of wanted) {
-    const same = (pools.get(item.category) || []).find(
+    const same = (pools.get(sectionLabel(item.category)) || []).find(
       (entry) => !claimed.has(entry.id) && entry.content === item.content,
     )
     if (same) {
@@ -119,7 +144,7 @@ export function reconcile(wanted, existing) {
   const plan = { create: [], update: [], revoke: [] }
   for (const item of wanted) {
     if (matches.has(item)) continue
-    const free = (pools.get(item.category) || []).find((entry) => !claimed.has(entry.id))
+    const free = (pools.get(sectionLabel(item.category)) || []).find((entry) => !claimed.has(entry.id))
     if (!free) {
       plan.create.push(item)
       continue

@@ -24,11 +24,13 @@ def _context(**extras) -> AgentToolContext:
     )
 
 
-def test_resolve_use_memory_prefers_explicit_false() -> None:
+def test_resolve_use_memory_prefers_the_job_payload_then_the_checkpoint() -> None:
     assert _resolve_use_memory(False, {"use_memory": True}) is False
     assert _resolve_use_memory(None, {"use_memory": False}) is False
-    assert _resolve_use_memory(None, {}) is False
-    assert _resolve_use_memory(True, {"use_memory": True}) is False
+    assert _resolve_use_memory(True, {"use_memory": False}) is True
+    # Ordinary chat names no preference and reads the asker's memory.
+    assert _resolve_use_memory(None, {}) is True
+    assert _resolve_use_memory(None, None) is True
 
 
 def test_knowledge_search_excludes_personal_memory_when_disabled() -> None:

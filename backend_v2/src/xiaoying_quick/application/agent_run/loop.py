@@ -24,6 +24,11 @@ from typing import Any
 
 from xiaoying_quick.application.agent_run.ddi_attainment import national_amount_attainment
 from xiaoying_quick.application.agent_run.loop_budget import AgentLoopBudget
+from xiaoying_quick.application.agent_run.memory_document import (
+    capture_statement,
+    memory_prompt_block,
+    same_statement,
+)
 from xiaoying_quick.application.agent_run.sql_review import (
     SQL_REVIEW_SYSTEM,
     build_sql_review_user_prompt,
@@ -169,6 +174,12 @@ class AgentRunService:
         #: Eval runs turn this off so personal memory is never primed, recalled
         #: or written. Default True keeps the ordinary chat path unchanged.
         self._use_memory = True
+        #: The asker's whole memory document, primed once per turn before the
+        #: first model call so every answer is written against it.
+        self._memory_prompt = ""
+        #: Whether the model itself persisted a personal memory this turn; the
+        #: deterministic capture after completion only fires when it did not.
+        self._memory_saved_in_turn = False
         #: Progress ledger of the current turn: caliber slots of the current
         #: question plus confirmed scopes; seeded by priming in start() or
         #: restored from the checkpoint on resume/continue.
@@ -293,6 +304,8 @@ class AgentRunService:
         self._thinking_level = thinking_level
         checkpoint = self._artifacts.latest(run_id=run_id, kind=TRANSCRIPT_KIND)
         self._use_memory = _resolve_use_memory(use_memory, checkpoint)
+        self._memory_saved_in_turn = False
+        self._prime_personal_memory(principal.user_id)
         self._run_id = run_id
         usage_attr = self._usage_attribution(
             principal=principal, run_id=run_id, session_id=session.id
@@ -420,6 +433,7 @@ class AgentRunService:
         if checkpoint is None:
             raise AgentModelUnavailable("agent checkpoint with pending clarification is missing")
         self._use_memory = _resolve_use_memory(use_memory, checkpoint)
+        self._prime_personal_memory(principal.user_id)
         self._run_id = run_id
         usage_attr = self._usage_attribution(
             principal=principal, run_id=run_id, session_id=session.id
@@ -958,6 +972,8 @@ class AgentRunService:
                 + "生成趋势报告必须在同一查询保留月份与所需筛选维度。",
             )
         full_payload = dict(result.payload)
+        if call.name == "memory_save" and result.ok and full_payload.get("scope") == "personal":
+            self._memory_saved_in_turn = True
         artifact_id = self._artifacts.append(
             run_id=run_id,
             kind=TOOL_RESULT_KIND,
@@ -1198,6 +1214,15 @@ class AgentRunService:
         answer: str,
         turn_messages: list[dict[str, Any]],
     ) -> None:
+        question = next(
+            (
+                str(record.get("content") or "")
+                for record in turn_messages
+                if record.get("role") == "user"
+            ),
+            "",
+        )
+        self._capture_statement_memory(run_id=run_id, question=question)
         self._emit(run_id, AgentEventType.AGENT_DONE, {"answer": answer})
         self._chats.append_assistant_message(session, run_id, answer, ())
         self._artifacts.append(
@@ -1353,6 +1378,7 @@ class AgentRunService:
             labs="、".join(self._lab_ids) if self._lab_ids else "（未配置）",
         ) + str(self._tool_dependencies.get("lab_runtime_prompt") or "")
         base += str(self._tool_dependencies.get("mode_system_prompt") or "")
+        base += self._memory_prompt
         if self._loop_budget is not None and self._loop_budget.system_addon:
             return base + self._loop_budget.system_addon
         return base
@@ -1683,6 +1709,77 @@ class AgentRunService:
         self._checkpoint()
         return pairs
 
+    def _prime_personal_memory(self, actor_id: str) -> None:
+        """Read the asker's whole memory document into this turn's system prompt.
+
+        The ledger still carries binding scopes, but it only holds what a
+        similarity recall happened to surface. The document is the complete
+        statement of what the user has told the assistant — how to address
+        them, what they prefer, what they are working on — so it is primed in
+        full on every turn, earliest sections first when it is long.
+        """
+
+        self._memory_prompt = ""
+        if not self._use_memory:
+            return
+        reader = self._tool_dependencies.get("memory_reader")
+        if reader is None:
+            return
+        try:
+            entries = [entry for entry in reader(actor_id) if str(entry.state) == "active"]
+        except Exception:  # noqa: BLE001 - priming must never fail the run
+            _LOGGER.warning("personal memory read failed", exc_info=True)
+            return
+        try:
+            self._memory_prompt = memory_prompt_block(entries)
+        except Exception:  # noqa: BLE001 - a malformed row must not fail the run
+            _LOGGER.warning("personal memory document failed", exc_info=True)
+
+    def _capture_statement_memory(self, *, run_id: str, question: str) -> None:
+        """Write an explicit「记住…」「以后都…」「叫我…」statement the model skipped.
+
+        The prompt tells the model to call ``memory_save`` for these; this is
+        the deterministic backstop for a turn where it only acknowledged the
+        request. It never overrides a write the model already made, and a
+        statement already in the document is left as it is.
+        """
+
+        if not self._use_memory or self._memory_saved_in_turn:
+            return
+        captured = capture_statement(question)
+        if captured is None:
+            return
+        principal = getattr(self, "_principal", None)
+        writer = self._tool_dependencies.get("memory_writer")
+        if principal is None or writer is None:
+            return
+        category, content = captured
+        reader = self._tool_dependencies.get("memory_reader")
+        if reader is not None:
+            try:
+                if any(same_statement(entry.content, content) for entry in reader(principal.user_id)):
+                    return
+            except Exception:  # noqa: BLE001 - a failed lookup must not block the write
+                _LOGGER.warning("personal memory lookup failed", exc_info=True)
+        try:
+            entry = writer.write(
+                principal.user_id,
+                MemoryWriteRequest(category=category, content=content, source_run_id=run_id),
+            )
+        except Exception:  # noqa: BLE001 - memory write must never fail the answer
+            _LOGGER.warning("statement memory write failed", exc_info=True)
+            return
+        self._emit(
+            run_id,
+            AgentEventType.MEMORY_AUTO_SAVED,
+            {
+                "entry_id": entry.id,
+                "category": entry.category,
+                "content": content,
+                "source": "statement",
+            },
+        )
+
     def _remember_clarification(
         self,
         *,
@@ -1770,9 +1867,18 @@ def _turn_from_record(record: Mapping[str, Any]) -> ChatTurn:
 
 
 def _resolve_use_memory(explicit: bool | None, checkpoint: Mapping[str, Any] | None) -> bool:
-    """Job payload wins; a resumed checkpoint keeps the original choice."""
+    """Job payload wins; a resumed checkpoint keeps the original choice.
 
-    return False
+    Ordinary chat leaves the flag unset and reads the asker's memory before
+    every answer. Eval batches pass ``False`` so a batch is scored without
+    the operator's personal document leaking into the answers.
+    """
+
+    if explicit is not None:
+        return bool(explicit)
+    if checkpoint is not None and checkpoint.get("use_memory") is not None:
+        return bool(checkpoint["use_memory"])
+    return True
 
 
 def _run_question_from_checkpoint(checkpoint: Mapping[str, Any]) -> str:

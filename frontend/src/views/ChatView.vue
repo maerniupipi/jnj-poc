@@ -234,6 +234,9 @@ async function retryHistory() {
     <button v-if="xlsxMode" class="open-workbook" type="button" :disabled="workbookUploading || !store.token" @click="filesOpen = true">
       <NavIcon name="source" />工作簿<span>{{ workbookCount }}</span>
     </button>
+    <button class="open-memory" type="button" :disabled="!store.token" title="查看 / 编辑我的记忆" @click="store.memoryOpen = true">
+      <NavIcon name="memory" />我的记忆
+    </button>
     <ChatbotPicker :disabled="workbookUploading" />
   </div>
   <main ref="chatEl" class="chat" :style="{ '--chat-viewport-height': `${chatViewportHeight}px` }">
@@ -350,6 +353,10 @@ async function retryHistory() {
 .open-workbook { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #ddd8dc; border-radius: 8px; padding: 6px 10px; min-height: 35px; font-size: 12px; }
 .open-workbook .nav-icon { width: 14px; height: 14px; }
 .open-workbook span { color: var(--accent); }
+.open-memory { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #ddd8dc; border-radius: 8px; padding: 6px 10px; min-height: 35px; font-size: 12px; color: var(--ink-2); cursor: pointer; }
+.open-memory .nav-icon { width: 14px; height: 14px; }
+.open-memory:hover { border-color: var(--accent); color: var(--accent); }
+.open-memory:disabled { opacity: .5; cursor: default; }
 .chat { background: #fff; }
 .turn-q.active { position: sticky; top: 0; z-index: 4; background: #fff; box-shadow: 0 8px 12px -12px #35101d66; }
 .composer { margin: 6px clamp(6px, 1.2vw, 22px) 10px; border-radius: 15px; }

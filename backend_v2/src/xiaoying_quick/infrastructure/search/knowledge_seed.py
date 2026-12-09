@@ -45,13 +45,14 @@ SOURCE_MAP: tuple[tuple[str, str, KnowledgeScope, str | None], ...] = (
         None,
     ),
     ("项目知识文档/数据字典.md", "数据字典.md", KnowledgeScope.BUSINESS, None),
-    # File name ddi.md; domain_id stays `actual` for Bootcamp credential slot.
-    ("项目知识文档/labs/ddi.md", "labs/ddi.md", KnowledgeScope.DOMAIN, "actual"),
+    # File name surgery.md; domain_id stays `actual` for Bootcamp credential slot.
+    ("项目知识文档/labs/surgery.md", "labs/surgery.md", KnowledgeScope.DOMAIN, "actual"),
 )
 
-# Old AZ Actual lab doc — superseded by labs/ddi.md; retire leftover published rows.
+# Old lab docs — superseded by labs/surgery.md; retire leftover published rows.
 RETIRED_STABLE_PREFIXES: tuple[str, ...] = (
     "labs/actual.md · ",
+    "labs/ddi.md · ",
 )
 
 # ASCII copies written by package_sae.sh. macOS `zip` omits the UTF-8 flag, so
@@ -60,7 +61,7 @@ ASCII_FALLBACKS: dict[str, str] = {
     "项目知识文档/业务知识.md": "seed-files/business.md",
     "项目知识文档/实验室总索引.md": "seed-files/lab-index.md",
     "项目知识文档/数据字典.md": "seed-files/data-dictionary.md",
-    "项目知识文档/labs/ddi.md": "seed-files/labs/ddi.md",
+    "项目知识文档/labs/surgery.md": "seed-files/labs/surgery.md",
 }
 
 

@@ -268,7 +268,7 @@ test('tool calls attach to their step and resolve with the result', () => {
   const [tool] = message.steps[0].tools
   assert.equal(tool.label, '实验室')
   assert.equal(tool.state, 'running')
-  assert.match(tool.summary, /强生中国 DDI/)
+  assert.match(tool.summary, /强生外科销售/)
 
   handleEvent(message, {
     id: '3',

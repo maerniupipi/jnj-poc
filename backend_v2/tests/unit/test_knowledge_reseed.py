@@ -139,14 +139,14 @@ def test_seed_uses_ascii_fallback_when_chinese_paths_are_missing(tmp_path: Path)
     (root / "seed-files" / "data-dictionary.md").write_text(
         "# 数据字典\n\n## sales_target_ai4bi\n字段说明\n", encoding="utf-8"
     )
-    (labs / "ddi.md").write_text("# ddi\n\n## 1. 何时找我\n销量\n", encoding="utf-8")
+    (labs / "surgery.md").write_text("# surgery\n\n## 1. 何时找我\n销量\n", encoding="utf-8")
 
     factory = _factory()
     _seed(factory, root)
     published = _published(factory)
     assert "业务知识.md · 1. 产品别名" in published
     assert "实验室总索引.md · 2. 判别流程（按序）" in published
-    assert "labs/ddi.md · 1. 何时找我" in published
+    assert "labs/surgery.md · 1. 何时找我" in published
 
 
 def test_seed_skips_missing_files_without_writing_rows(tmp_path: Path) -> None:

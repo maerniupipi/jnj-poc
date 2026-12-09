@@ -10,6 +10,7 @@ from .contracts import (
     KnowledgeState,
     MemoryUpdateRequest,
     MemoryWriteRequest,
+    PersonalMemoryChange,
     PersonalMemoryEntry,
     PersonalMemoryRevision,
 )
@@ -34,6 +35,14 @@ class PersonalMemoryRepository(Protocol):
     def revoke(self, entry_id: str, owner_id: str) -> PersonalMemoryEntry: ...
 
     def history(self, entry_id: str, owner_id: str) -> list[PersonalMemoryRevision]: ...
+
+    def all_history(
+        self, owner_id: str, *, limit: int = 200
+    ) -> list[PersonalMemoryChange]: ...
+
+    def restore(
+        self, entry_id: str, owner_id: str, revision_id: str
+    ) -> PersonalMemoryEntry: ...
 
 
 class KnowledgeRepository(Protocol):

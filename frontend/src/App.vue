@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import AccountBar from './components/AccountBar.vue'
+import MemoryPanel from './components/MemoryPanel.vue'
 import Sidebar from './components/Sidebar.vue'
 import { store } from './store.js'
 
@@ -36,6 +37,7 @@ const watermarkStyle = computed(() => {
     </div>
   </div>
   <div v-if="store.user?.username" class="global-watermark" :style="watermarkStyle" aria-hidden="true" />
+  <MemoryPanel v-if="store.token" />
   <div v-if="store.toast" class="toast">{{ store.toast }}</div>
 </template>
 

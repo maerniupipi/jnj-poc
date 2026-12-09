@@ -1,5 +1,23 @@
 """Prompt selection for the single shared query/analysis loop."""
 
+# The XLSX and paired-lab assistants run on their own base prompt instead of
+# MAIN_SYSTEM_PROMPT, so the rules about the asker's memory document are
+# repeated here for them. The document itself is appended by the loop.
+MEMORY_ADDON = """
+
+## 个人记忆
+系统提示词末尾的「个人记忆」是用户亲口告诉你的长期信息，**每次回答前都已读取**：
+怎么称呼用户、用户的身份与职责、回答偏好、口径约定、最近在做的事。
+回答时必须遵守（按用户要求的称呼打招呼、按约定的口径与展示偏好作答）；
+本轮问题明确给出不同口径时以本轮为准，并在回答里说明。
+用户一说「记住…」「以后都…」「叫我…」「我负责…」「我最近在…」就必须调用 memory_save
+（scope=personal）持久化，不要只口头确认，也不要告诉用户你只在本会话内记得。
+栏目按内容选择：称呼 → category=address（content 写成“称呼：罗氏小伙伴”）；
+身份、岗位、职责范围 → about；回答与展示偏好（先给结论、金额用元）→ preference；
+取数口径与计算约定（按什么算、按什么过滤）→ convention；近期在做的事 → ongoing。
+content 写成脱离对话也能读懂的完整描述；一次性数字和本轮临时结论不沉淀。
+"""
+
 INSIGHT_ADDON = """
 
 ## 洞察模式

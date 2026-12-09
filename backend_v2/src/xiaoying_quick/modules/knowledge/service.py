@@ -13,6 +13,7 @@ from .contracts import (
     KnowledgeState,
     MemoryUpdateRequest,
     MemoryWriteRequest,
+    PersonalMemoryChange,
     PersonalMemoryEntry,
     PersonalMemoryRevision,
     ReviewDecision,
@@ -96,6 +97,19 @@ class PersonalMemoryService:
 
     def history(self, principal_id: str, entry_id: str) -> Sequence[PersonalMemoryRevision]:
         return self._repository.history(entry_id, principal_id)
+
+    def all_history(self, principal_id: str, *, limit: int = 200) -> list[PersonalMemoryChange]:
+        return self._repository.all_history(principal_id, limit=max(1, min(int(limit), 1_000)))
+
+    def restore(self, principal_id: str, entry_id: str, revision_id: str) -> PersonalMemoryEntry:
+        entry = self._repository.restore(entry_id, principal_id, revision_id)
+        self._audit.record(
+            actor_id=principal_id,
+            action="personal_memory.restored",
+            resource_id=entry.id,
+            metadata={"version": entry.version, "revision_id": revision_id},
+        )
+        return entry
 
     def _digest_recent_if_needed(self, principal_id: str, *, source_run_id: str | None) -> None:
         entries = [

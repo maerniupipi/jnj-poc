@@ -370,12 +370,14 @@ def test_credential_rotation_preserves_activated_revision_secret(
     assert secrets.get(source.secret_ref) == replacement
 
 
-def test_personal_memory_routes_are_unavailable(client, seed_user, auth_headers):
+def test_personal_memory_routes_are_available(client, seed_user, auth_headers):
     seed_user("alice")
     headers = auth_headers("alice")
-    for method, path in (("GET","/api/v2/memory"), ("POST","/api/v2/memory"),
-                         ("PATCH","/api/v2/memory/example"), ("DELETE","/api/v2/memory/example")):
-        assert client.request(method, path, headers=headers).status_code == 404
+    assert client.get("/api/v2/memory", headers=headers).status_code == 200
+    assert client.get("/api/v2/memory/revisions", headers=headers).status_code == 200
+    # PATCH was never a memory verb; an unknown entry is still a 404.
+    assert client.request("PATCH", "/api/v2/memory/example", headers=headers).status_code == 405
+    assert client.request("DELETE", "/api/v2/memory/example", headers=headers).status_code == 404
 
 
 def test_candidate_review_publish_reject_and_audit_flow(
@@ -574,7 +576,8 @@ def test_secret_content_is_rejected_and_never_echoed(
         json={"category": "preference", "content": f"password={secret}"},
         headers=headers,
     )
-    assert memory.status_code == 404
+    # The content guard refuses the write (422) and never echoes the value.
+    assert memory.status_code == 422
     assert secret not in memory.text
 
     candidate = client.post(

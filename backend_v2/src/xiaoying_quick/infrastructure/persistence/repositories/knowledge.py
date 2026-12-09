@@ -16,6 +16,7 @@ from ....modules.knowledge.contracts import (
     KnowledgeState,
     MemoryUpdateRequest,
     MemoryWriteRequest,
+    PersonalMemoryChange,
     PersonalMemoryEntry,
     PersonalMemoryRevision,
     knowledge_logical_key,
@@ -138,6 +139,68 @@ class SqlAlchemyPersonalMemoryRepository:
         if revisions:
             return [self._revision(revision) for revision in revisions]
         return self._legacy_history(row)
+
+    def all_history(self, owner_id: str, *, limit: int = 200) -> list[PersonalMemoryChange]:
+        latest_version = (
+            select(
+                PersonalMemoryRevisionModel.memory_id,
+                func.max(PersonalMemoryRevisionModel.version).label("version"),
+            )
+            .group_by(PersonalMemoryRevisionModel.memory_id)
+            .subquery()
+        )
+        rows = self._session.execute(
+            select(
+                PersonalMemoryRevisionModel,
+                PersonalMemoryModel.state,
+                func.coalesce(latest_version.c.version, 1),
+            )
+            .join(
+                PersonalMemoryModel,
+                PersonalMemoryModel.id == PersonalMemoryRevisionModel.memory_id,
+            )
+            .outerjoin(
+                latest_version,
+                latest_version.c.memory_id == PersonalMemoryRevisionModel.memory_id,
+            )
+            .where(PersonalMemoryModel.owner_id == owner_id)
+            .order_by(
+                PersonalMemoryRevisionModel.created_at.desc(),
+                PersonalMemoryRevisionModel.version.desc(),
+            )
+            .limit(limit)
+        ).all()
+        return [
+            PersonalMemoryChange(
+                revision=self._revision(revision),
+                entry_state=KnowledgeState(state),
+                entry_version=int(version),
+            )
+            for revision, state, version in rows
+        ]
+
+    def restore(self, entry_id: str, owner_id: str, revision_id: str) -> PersonalMemoryEntry:
+        """Put an earlier version back as the live one; a removed row comes back."""
+
+        row = self._owned_row(entry_id, owner_id, lock=True)
+        revision = self._session.scalar(
+            select(PersonalMemoryRevisionModel).where(
+                PersonalMemoryRevisionModel.id == revision_id,
+                PersonalMemoryRevisionModel.memory_id == row.id,
+            )
+        )
+        if revision is None:
+            raise LookupError(revision_id)
+        current_version = self._ensure_revision_baseline(row)
+        row.category = revision.category
+        row.content = revision.content
+        row.source_run_id = revision.source_run_id
+        row.state = KnowledgeState.ACTIVE.value
+        row.revoked_at = None
+        version = current_version + 1
+        self._append_revision(row, version=version, state=KnowledgeState.ACTIVE)
+        self._session.flush()
+        return self._entry(row, version=version)
 
     def _owned_row(
         self,

@@ -270,7 +270,7 @@ def build_agent_service(
             runtime_prompt = f"\n\n{DEMO_NOTICE}\n通过实验室工具生成SQL，再调用query_db查演示库。"
     artifacts = SqlAlchemyArtifactRepository(database)
     from xiaoying_quick.application.agent_run.business_knowledge import business_knowledge_tools
-    from xiaoying_quick.application.agent_run.mode_prompts import INSIGHT_ADDON, REPORT_ADDON
+    from xiaoying_quick.application.agent_run.mode_prompts import INSIGHT_ADDON, MEMORY_ADDON, REPORT_ADDON
     from xiaoying_quick.infrastructure.persistence.repositories.skill_packs import (
         SqlAlchemySkillPackRepository,
     )
@@ -429,7 +429,8 @@ def build_agent_service(
         from xiaoying_quick.infrastructure.lab_http.gilead import SYSTEM_PROMPT
         direct = [lab_port.tool(role, lab_ids) for role in ("recall", "sql")] if lab_ids else []
         workbook_query = None
-        mode_prompt = ""
+        # This provider has its own base prompt; the memory rules come along.
+        mode_prompt = MEMORY_ADDON
         if workbook_lab:
             from xiaoying_quick.application.agent_run.tools import build_query_db_tool
             from xiaoying_quick.application.agent_run.workbook_tool import build_inspect_workbook_tool
@@ -460,6 +461,7 @@ def build_agent_service(
             *direct,
             lab_port.query_tool(primitives["query_db"], workbook_query=workbook_query),
             primitives["export_xlsx"],
+            primitives["memory_save"],
             clarification,
             *build_registered_tools(database, settings, binding="lab"),
         ])
@@ -481,9 +483,12 @@ def build_agent_service(
             build_inspect_workbook_tool(), direct_query, primitives["export_xlsx"],
             build_ask_user_tool(recommend_choices=False),
             build_present_chart_tool(require_units=True),
+            primitives["memory_save"],
             *(knowledge_tools if knowledge_document_ids else ()),
             *build_registered_tools(database, settings, binding="xlsx"),
         ])
+        # The XLSX base prompt says nothing about memory; the rules come along.
+        mode_prompt += MEMORY_ADDON
         lab_ids = ()
     else:
         tools = assemble_tool_registry(
@@ -604,6 +609,10 @@ def build_agent_service(
                 SqlAlchemyAuditSink(database),
                 lambda: new_id("mem"),
             ),
+            # The same rows read back as one document, primed into every turn.
+            "memory_reader": lambda user_id: SqlAlchemyPersonalMemoryRepository(
+                database
+            ).list_for_owner(user_id),
             "knowledge_proposer": KnowledgeGovernanceService(
                 SqlAlchemyKnowledgeRepository(database),
                 _knowledge_index(app),

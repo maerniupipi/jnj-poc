@@ -122,10 +122,11 @@ export const TOOLS = [
     name: 'memory_save',
     label: '知识沉淀',
     group: 'memory',
-    description: '把用户声明的默认口径、偏好或指标定义持久化为可复用知识。',
+    description: '把用户的称呼、身份职责、偏好、口径约定或在做的事写入个人记忆，之后每次回答前都会读取。',
     parameters: [
       { name: 'scope', required: true, text: 'personal=仅该用户；review=提交共享审核' },
-      { name: 'content', required: true, text: '完整口径描述' },
+      { name: 'content', required: true, text: '完整描述' },
+      { name: 'category', required: false, text: '称呼 / 关于我 / 偏好 / 口径约定 / 在做的事' },
     ],
   },
   {

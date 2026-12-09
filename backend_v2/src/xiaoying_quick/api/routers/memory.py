@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
-from typing import TypeVar
+from typing import Annotated, TypeVar
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError
 
@@ -70,6 +70,18 @@ class MemoryRevisionResponse(BaseModel):
     created_at: datetime
 
 
+class MemoryChangeResponse(MemoryRevisionResponse):
+    entry_state: KnowledgeState
+    entry_version: int
+    current: bool
+
+
+class MemoryRestoreBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    revision_id: str = Field(min_length=1, max_length=64)
+
+
 T = TypeVar("T")
 
 
@@ -116,6 +128,33 @@ def list_memory(
     principal: CurrentPrincipal, service: PersonalMemoryServiceDep
 ) -> list[MemoryResponse]:
     return [_response(entry) for entry in _translate(lambda: service.list(principal.user_id))]
+
+
+@router.get("/revisions", response_model=list[MemoryChangeResponse])
+def memory_revisions(
+    principal: CurrentPrincipal,
+    service: PersonalMemoryServiceDep,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 200,
+) -> list[MemoryChangeResponse]:
+    """Every change across the asker's memory document, newest first."""
+
+    changes = _translate(lambda: service.all_history(principal.user_id, limit=limit))
+    return [
+        MemoryChangeResponse(
+            id=change.revision.id,
+            memory_id=change.revision.memory_id,
+            version=change.revision.version,
+            category=change.revision.category,
+            content=change.revision.content,
+            source_run_id=change.revision.source_run_id,
+            state=change.revision.state,
+            created_at=change.revision.created_at,
+            entry_state=change.entry_state,
+            entry_version=change.entry_version,
+            current=change.is_current,
+        )
+        for change in changes
+    ]
 
 
 @router.post("", response_model=MemoryResponse, status_code=status.HTTP_201_CREATED)
@@ -185,3 +224,17 @@ def revoke_memory(
     service: PersonalMemoryServiceDep,
 ) -> MemoryResponse:
     return _response(_translate(lambda: service.revoke(principal.user_id, entry_id)))
+
+
+@router.post("/{entry_id}/restore", response_model=MemoryResponse)
+def restore_memory(
+    entry_id: str,
+    body: MemoryRestoreBody,
+    principal: CurrentPrincipal,
+    service: PersonalMemoryServiceDep,
+) -> MemoryResponse:
+    """Bring one earlier version back; restoring a removed row reactivates it."""
+
+    return _response(
+        _translate(lambda: service.restore(principal.user_id, entry_id, body.revision_id))
+    )

@@ -60,6 +60,23 @@ class PersonalMemoryRevision:
 
 
 @dataclass(frozen=True)
+class PersonalMemoryChange:
+    """One revision of one entry, with what that entry looks like now.
+
+    The document-level history lists changes across every entry; ``is_current``
+    tells the user whether a change still describes the live document.
+    """
+
+    revision: PersonalMemoryRevision
+    entry_state: KnowledgeState
+    entry_version: int
+
+    @property
+    def is_current(self) -> bool:
+        return self.revision.version == self.entry_version
+
+
+@dataclass(frozen=True)
 class KnowledgeCandidate:
     id: str
     scope: KnowledgeScope

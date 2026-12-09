@@ -34,6 +34,7 @@ from xiaoying_quick.api.routers import (
     history,
     knowledge,
     lab_connection,
+    memory,
     model_configs,
     registered_tools,
     runs,
@@ -318,6 +319,7 @@ def create_app(
     app.include_router(skill_packs.public_router)
     app.include_router(snapshots.router)
     app.include_router(knowledge.router)
+    app.include_router(memory.router)
     app.include_router(audit.router)
     app.include_router(usage.router)
     app.include_router(usage.personal_router)

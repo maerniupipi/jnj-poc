@@ -607,6 +607,35 @@ img { display: block; }
 .memory-history li + li { border-top: 1px solid var(--line); padding-top: 8px; }
 .memory-history li b, .memory-history li small { color: var(--ink-3); font: 9px var(--mono-font); }
 .memory-history li p { font-size: 11px; margin: 2px 0; }
+
+/* 我的记忆: one document per account, read before every answer */
+.memory-document { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.memory-head { align-items: center; display: flex; gap: 12px; justify-content: space-between; }
+.memory-head h2 { font-family: var(--display-font); font-size: 20px; font-weight: 650; letter-spacing: -.02em; margin: 0; }
+.memory-head small { color: var(--ink-3); font-size: 11px; }
+.memory-head-actions { display: flex; flex: none; gap: 4px; }
+.memory-action { background: transparent; border: 0; border-radius: 999px; color: var(--ink-2); cursor: pointer; font-family: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 12px; }
+.memory-action:hover { background: var(--accent-soft); color: var(--accent-dark); }
+.memory-close { font-size: 14px; padding: 6px 10px; }
+.memory-action:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.memory-hint { background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 12px; color: var(--ink-2); font-size: 13px; line-height: 1.7; margin: 0; padding: 12px 16px; }
+.memory-scroll { min-height: 0; overflow: auto; }
+.memory-scroll .md-body h2 { font-size: 16px; margin: 22px 0 6px; }
+.memory-scroll .md-body h2:first-child { margin-top: 4px; }
+.memory-scroll .md-body ul { margin: 0; padding-left: 20px; }
+.memory-scroll .md-body li { margin: 3px 0; }
+.memory-edit-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.memory-changes { display: grid; list-style: none; margin: 0; padding: 0; }
+.memory-change { border-top: 1px solid var(--line); padding: 13px 2px 9px; }
+.memory-change:first-child { border-top: 0; }
+.memory-change-head { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.memory-change-head b { color: var(--accent); font-size: 12px; }
+.memory-change-head span { color: var(--ink-3); font-size: 11px; }
+.memory-change p { color: var(--ink); font-size: 13.5px; line-height: 1.65; margin: 6px 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.memory-tag { border-radius: 999px; font-size: 10.5px; font-style: normal; padding: 1px 8px; }
+.memory-tag.current { background: var(--accent-soft); color: var(--accent-dark); }
+.memory-tag.removed { background: #f1f0f2; color: var(--ink-3); }
+.memory-doc-page { margin: 24px auto; max-width: 900px; min-height: 70vh; padding: 24px 28px 28px; }
 .candidate-form { margin: 0 auto 20px; max-width: 1120px; padding: 22px; }
 .page-head code { background: #efece8; font: 10px var(--mono-font); padding: 1px 4px; }
 

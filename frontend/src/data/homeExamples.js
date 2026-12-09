@@ -1,4 +1,4 @@
-/** Empty-state starter questions for 问数 / 洞察. Copied from DDI 业务知识样本. */
+/** Empty-state starter questions for 问数 / 洞察. Aligned to 强生外科销售 KPI 样本. */
 
 export const ASK_HOME_EXAMPLES = [
   {
@@ -6,8 +6,8 @@ export const ASK_HOME_EXAMPLES = [
     title: '销售表现',
     icon: 'chart',
     questions: [
-      '最近完整月全国销售金额是多少？',
-      '2025年1月至10月，全国销售金额逐月如何变化？',
+      '最近完整月全国 IMS 实际销售额是多少？',
+      '2025年1月至12月，全国 IMS 销售额逐月如何变化？',
     ],
   },
   {
@@ -15,17 +15,17 @@ export const ASK_HOME_EXAMPLES = [
     title: '目标达成',
     icon: 'target',
     questions: [
-      '2025年10月全国金额达成率是多少？',
-      '2025年10月各品牌的实际金额和目标金额是多少？',
+      '2026年11月全国 IMS 计划达成率是多少？',
+      'BIO 今年 YTD 的 IMS 实际、BP 和达成率分别是多少？',
     ],
   },
   {
     id: 'rank',
-    title: '区域排名',
+    title: '产品与医院',
     icon: 'rank',
     questions: [
-      '2025年10月销售金额最高的十个省份是哪些？',
-      '2025年10月广州、成都、武汉的销售金额分别是多少？',
+      '今年 YTD 销售额最高的十个产品是哪些？',
+      '雪花速即纱（SNOW）今年卖了多少？',
     ],
   },
 ]
@@ -35,8 +35,8 @@ export const INSIGHT_HOME_EXAMPLES = [
     title: '达成诊断',
     icon: 'target',
     questions: [
-      '分析全国金额达成，并指出低于 80% 的省份',
-      '分析模拟品牌03 最近的金额、指标与达成',
+      '分析全国 IMS 达成，并指出达成率低于 100% 的月份',
+      '分析 BIO 最近的 IMS 实际、BP 与达成',
     ],
   },
   {
@@ -44,8 +44,8 @@ export const INSIGHT_HOME_EXAMPLES = [
     title: '增长拆解',
     icon: 'chart',
     questions: [
-      '分析全国销售金额同比与环比的主要驱动',
-      '对比 2026Q2 相对 Q1 的全国金额季度环比',
+      '分析全国 IMS 销售额同比与扣价增长的主要驱动',
+      '对比 2026Q3 相对 Q2 的全国 IMS 季度环比',
     ],
   },
   {
@@ -53,8 +53,8 @@ export const INSIGHT_HOME_EXAMPLES = [
     title: '结构洞察',
     icon: 'rank',
     questions: [
-      '从大区与品牌拆解本月销售金额结构',
-      '使用DDI分析与html模板，生成可筛选的商业表现报告',
+      '从 BU 与产品线拆解本月 IMS 销售金额结构',
+      '分析三个 VBP 联盟的计划与达成对比',
     ],
   },
 ]
@@ -65,9 +65,9 @@ export function homeExamplesForMode(insightMode) {
 
 export function homeExamplesForChatbot(bot, insightMode) {
   if (bot?.source_mode === 'combined') return [
-    { id: 'mixed-compare', title: '对照计划', icon: 'target', questions: ['对比2025年8月工作簿的全国计划金额和 DDI 实验室的实际销售金额，两者相差多少元？'] },
+    { id: 'mixed-compare', title: '对照计划', icon: 'target', questions: ['对比2026年8月工作簿的全国计划金额和外科销售实验室的 IMS 实际销售金额，两者相差多少元？'] },
     { id: 'mixed-file', title: '查询文件', icon: 'chart', questions: ['按月汇总当前工作簿的计划金额，并列出使用的工作表。'] },
-    { id: 'mixed-lab', title: '查询实验室', icon: 'rank', questions: ['2025年8月 DDI 全国实际销售金额是多少元？'] },
+    { id: 'mixed-lab', title: '查询实验室', icon: 'rank', questions: ['2026年8月全国 IMS 实际销售金额是多少元？'] },
   ]
   if (bot?.personal_uploads) return [
     { id: 'moc-overview', title: '经营总览', icon: 'chart', questions: ['查看最新月份的销售金额、销售数量和目标达成率，生成柱线复合图', '展示最近12个月的金额、目标与达成趋势，顶部列出关键数字'] },

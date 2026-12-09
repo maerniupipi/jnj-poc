@@ -45,6 +45,7 @@ export const router = createRouter({
     { path: '/lab-connection', name: 'lab-connection', component: LabConnectionView, meta: { requiresAuth: true, roles: ['admin'] } },
     { path: '/agents', name: 'agents', component: AgentsView, meta: { requiresAuth: true, roles: ['admin'] } },
     { path: '/my-skills', name: 'my-skills', component: SkillPacksView, meta: { requiresAuth: true, standalone: true } },
+    { path: '/memory', name: 'memory', component: () => import('./views/MemoryView.vue'), meta: { requiresAuth: true, standalone: true } },
     { path: '/skill-packs', name: 'skill-packs', component: SkillPacksView, meta: { requiresAuth: true, roles: ['admin'] } },
     { path: '/branding', name: 'branding', component: BrandingView, meta: { requiresAuth: true, roles: ['admin'] } },
     { path: '/users', name: 'users', component: UsersView, meta: { requiresAuth: true, roles: ['admin'] } },

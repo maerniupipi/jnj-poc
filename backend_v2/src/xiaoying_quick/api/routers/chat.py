@@ -288,7 +288,9 @@ def create_chat_run(
             model_config_id=body.model_config_id,
             thinking=body.thinking,
             thinking_level=body.thinking_level,
-            use_memory=None if body.use_memory and bot["id"] == "ddi" else False,
+            # Personal memory belongs to the asker, not to one assistant: the
+            # document is read before every answer whichever entry they used.
+            use_memory=None if body.use_memory else False,
             mode=run_mode.value if run_mode is RunMode.INSIGHT else None,
             insight_custom_prompt=(
                 body.insight_custom_prompt

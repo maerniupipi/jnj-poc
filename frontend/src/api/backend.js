@@ -188,6 +188,8 @@ export const api = {
   updateMemory: (id, entry) => request('PUT', `/api/v2/memory/${encodeURIComponent(id)}`, entry),
   memoryHistory: (id) => request('GET', `/api/v2/memory/${encodeURIComponent(id)}/history`),
   revokeMemory: (id) => request('DELETE', `/api/v2/memory/${encodeURIComponent(id)}`),
+  memoryRevisions: (limit = 200) => request('GET', query('/api/v2/memory/revisions', { limit })),
+  restoreMemory: (id, revisionId) => request('POST', `/api/v2/memory/${encodeURIComponent(id)}/restore`, { revision_id: revisionId }),
 
   publishedKnowledge: (params = {}) => request('GET', query('/api/v2/knowledge/published', params)),
   knowledgeDocuments: () => request('GET', '/api/v2/knowledge/documents'),

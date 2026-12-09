@@ -28,25 +28,44 @@ def _run(writer: MagicMock, proposer: MagicMock, arguments: dict):
 
 def test_personal_scope_writes_memory_entry() -> None:
     writer = MagicMock()
-    writer.write.return_value = SimpleNamespace(id="mem-1")
+    writer.write.return_value = SimpleNamespace(id="mem-1", category="convention")
     result = _run(
         writer,
         MagicMock(),
         {
             "scope": "personal",
             "content": "查询倍择瑞相关问题时，默认只查重点民营机构的数据。",
-            "category": "scope",
+            "category": "convention",
         },
     )
     assert result.ok is True
     request = writer.write.call_args.args[1]
-    assert request.category == "scope"
+    assert request.category == "convention"
     assert "重点民营机构" in request.content
     assert request.source_run_id == "run-1"
     assert writer.write.call_args.args[0] == "user-1"
     assert result.payload["scope"] == "personal"
+    assert result.payload["category"] == "convention"
     assert result.payload["entry_id"] == "mem-1"
     assert "立即生效" in result.output
+    # The document section is what the user sees, not the storage key.
+    assert "口径约定" in result.output
+
+
+def test_personal_scope_files_the_document_sections() -> None:
+    writer = MagicMock()
+    writer.write.return_value = SimpleNamespace(id="mem-2", category="address")
+    spec = build_memory_save_tool()
+    assert set(spec.parameters["properties"]["category"]["enum"]) == {
+        "address", "about", "preference", "convention", "ongoing",
+    }
+    _run(
+        writer,
+        MagicMock(),
+        {"scope": "personal", "content": "称呼：罗氏小伙伴", "category": "address"},
+    )
+    assert writer.write.call_args.args[1].category == "address"
+    assert "称呼" in spec.parameters["properties"]["category"]["description"]
 
 
 def test_review_scope_proposes_a_knowledge_candidate() -> None:

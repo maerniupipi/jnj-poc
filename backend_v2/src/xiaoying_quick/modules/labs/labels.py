@@ -4,7 +4,7 @@ from __future__ import annotations
 
 # Credential / ask_lab id → business display name for prompts and traces.
 LAB_DISPLAY_NAMES: dict[str, str] = {
-    "actual": "强生中国 DDI",
+    "actual": "强生外科销售",
     "demand": "Demand",
     "ext_simple": "外部数据·简单",
     "ext_complex": "外部数据·复杂",
