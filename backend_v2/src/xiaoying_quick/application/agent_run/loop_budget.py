@@ -83,4 +83,22 @@ class AgentLoopBudget:
             counts["query_db"] = int(counts.get("query_db", 0)) + 1
 
 
-__all__ = ["AgentLoopBudget"]
+__all__ = ["AgentLoopBudget", "DEFAULT_CHAT_BUDGET"]
+
+
+#: Sensible default caps for interactive runs so a cross-grain question cannot
+#: spiral into dozens of serial lab round-trips. ``None`` fields stay unlimited.
+#: Callers that need an uncapped loop (e.g. deep eval) pass ``AgentLoopBudget()``.
+DEFAULT_CHAT_BUDGET = AgentLoopBudget(
+    max_steps=60,
+    max_update_ledger=16,
+    max_knowledge=8,
+    max_lab=20,
+    max_query_db=12,
+    repeat_block_at=3,
+    system_addon=(
+        "\n\n## 本轮工具预算\n实验室/SQL 生成、query_db、知识检索均有次数上限。"
+        "先按知识文档把所需粒度一次问全，避免反复探索 schema 或连环换问法重试；"
+        "交叉维度不在同一表时直接说明口径限制并用最接近粒度作答；达到上限时基于已有事实给出结论。"
+    ),
+)

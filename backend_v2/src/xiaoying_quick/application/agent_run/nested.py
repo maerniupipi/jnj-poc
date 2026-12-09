@@ -242,7 +242,19 @@ async def _execute_nested_call(
             output="子智能体不能向用户澄清。请在最终回答里写明缺什么。",
         )
     else:
-        result = await tools.execute(name=call.name, context=nested_context, arguments=arguments)
+        budget = _opt_dep(context, "loop_budget")
+        counts = _opt_dep(context, "budget_counts")
+        deny = (
+            budget.deny(call.name, counts)
+            if budget is not None and counts is not None
+            else None
+        )
+        if deny:
+            result = ToolCallResult(ok=False, output=deny)
+        else:
+            result = await tools.execute(name=call.name, context=nested_context, arguments=arguments)
+            if budget is not None and counts is not None:
+                budget.record(call.name, counts)
     emit(
         AgentEventType.TOOL_RESULT,
         {
@@ -255,6 +267,13 @@ async def _execute_nested_call(
         },
     )
     return result
+
+
+def _opt_dep(context: AgentToolContext, key: str) -> Any:
+    try:
+        return context.dependency(key)
+    except LookupError:
+        return None
 
 
 def _preview(payload: Mapping[str, Any]) -> dict[str, Any]:

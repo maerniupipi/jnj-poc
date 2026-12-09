@@ -911,6 +911,10 @@ class AgentRunService:
                 required = comparison_sources(anchor_question)
                 extras["query_tables"] = [t for t in self._query_tables if required.issubset(t.get("sources", ()))]
             extras["use_memory"] = self._use_memory
+            # Share the run budget with nested sub-agents so a delegate cannot
+            # bypass the caps by issuing its own generate_sql / ledger calls.
+            extras["loop_budget"] = self._loop_budget
+            extras["budget_counts"] = self._budget_counts
             if client is not None:
                 extras["llm_client"] = client
             context = AgentToolContext(

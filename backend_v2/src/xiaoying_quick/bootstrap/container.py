@@ -16,7 +16,7 @@ from xiaoying_quick.application.agent_run.assembly import (
     assemble_tool_registry,
     build_primitive_tools,
 )
-from xiaoying_quick.application.agent_run.loop_budget import AgentLoopBudget
+from xiaoying_quick.application.agent_run.loop_budget import DEFAULT_CHAT_BUDGET, AgentLoopBudget
 from xiaoying_quick.application.agent_run.registered_tools import build_registered_tools
 from xiaoying_quick.application.agent_run.xlsx_prompt import (
     XLSX_CLARIFICATION_EXAMPLES,
@@ -622,7 +622,7 @@ def build_agent_service(
             ),
         },
         checkpoint=database.commit,
-        loop_budget=loop_budget,
+        loop_budget=loop_budget if loop_budget is not None else DEFAULT_CHAT_BUDGET,
     )
 
 
