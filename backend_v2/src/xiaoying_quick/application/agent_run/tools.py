@@ -37,6 +37,11 @@ from xiaoying_quick.modules.context import (
 from xiaoying_quick.modules.knowledge import CandidateRequest, KnowledgeScope, MemoryWriteRequest
 from xiaoying_quick.modules.labs import LabRequest
 from xiaoying_quick.modules.labs.contracts import LabContractError
+from xiaoying_quick.application.agent_run.semantic_exec import (
+    SEMANTIC_PARAMETER,
+    prepare_semantic_query,
+    semantic_lab_features,
+)
 from xiaoying_quick.modules.labs.knowledge_pack import format_upstream_context, pack_from_documents
 from xiaoying_quick.modules.labs.lab_features import (
     build_call_features,
@@ -104,6 +109,13 @@ def build_ask_lab_tool(
             max_sales_month=max_sales_month,
             remark=remark,
         )
+        try:
+            published = context.dependency("semantic_layer")
+        except LookupError:
+            published = None
+        if published:
+            # md 瘦身后不再含 KPI 表，实验室的 KPI 特征改由语义层生成
+            features.update(semantic_lab_features(published[0], question))
         anchor_year, anchor_month = sales_anchor(max_sales_month)
         confirmed = {
             f"已确认口径{index}": scope
@@ -124,6 +136,8 @@ def build_ask_lab_tool(
             confirmed=confirmed,
             time_anchor=time_anchor_text(anchor_year, anchor_month),
             upstream_context=upstream_context,
+            # 兜底走实验室时，术语与公式也取自语义层，保证两条路径口径一致
+            semantic_layer=published[0] if published else None,
         )
         from xiaoying_quick.modules.labs.labels import lab_display_name
 
@@ -242,21 +256,40 @@ def build_ask_lab_tool(
     )
 
 
-def build_query_db_tool(*, query_dependency: str = "query_db", provider: str | None = None) -> ToolSpec:
+def build_query_db_tool(
+    *, query_dependency: str = "query_db", provider: str | None = None, semantic: bool = False
+) -> ToolSpec:
     """Run one read-only SELECT against the configured local data source."""
 
     async def execute(context: AgentToolContext, arguments: Mapping[str, Any]) -> ToolCallResult:
         sql = str(arguments.get("sql") or "").strip().rstrip(";").strip()
+        semantic_arg = arguments.get("semantic") if semantic else None
+        prepared = None
+        if semantic_arg:
+            if sql:
+                return ToolCallResult(ok=False, output="sql 与 semantic 只能二选一。")
+            prepared = prepare_semantic_query(context, semantic_arg)
+            if isinstance(prepared, ToolCallResult):
+                return prepared
+            sql = prepared.sql
         if not sql:
-            return ToolCallResult(ok=False, output="缺少必填参数 sql。")
+            return ToolCallResult(
+                ok=False,
+                output="缺少参数：请提供 semantic（语义层查询）或 sql。" if semantic else "缺少必填参数 sql。",
+            )
         source = _lab_context_meta(context)
         if provider:
             source.update(lab_provider=provider, mock_enabled=False)
-        dialect = {"gilead": "postgres", "xlsx": "sqlite"}.get(source.get("lab_provider"), "mysql")
+        if prepared is not None:
+            # 语义层走直连执行，不是实验室证据回放；标成 semantic 免得被当成 Bootcamp 证据
+            source.update(lab_provider="semantic", mock_enabled=False, **prepared.payload)
+            dialect = prepared.dialect
+        else:
+            dialect = {"gilead": "postgres", "xlsx": "sqlite"}.get(source.get("lab_provider"), "mysql")
         rejection = _check_select_only(sql, dialect)
         if rejection is not None:
             return ToolCallResult(ok=False, output=rejection)
-        query = context.dependency(query_dependency)
+        query = prepared.execute if prepared is not None else context.dependency(query_dependency)
         try:
             columns, rows, truncated, duration_ms = query(sql, MAX_EXPORT_ROWS)
             adapter = getattr(query, "__self__", None)
@@ -295,7 +328,9 @@ def build_query_db_tool(*, query_dependency: str = "query_db", provider: str | N
             notes.append("结果集超过上限，已截断")
         suffix = f"\n（{'；'.join(notes)}）" if notes else ""
         header = f"查询成功，共 {len(rows)} 行，耗时 {duration_ms}ms：\n"
-        if source.get("mock_enabled"):
+        if prepared is not None:
+            header = prepared.header + header
+        elif source.get("mock_enabled"):
             header = "演示数据（模拟生成，非真实业务结果）\n" + header
         elif source.get("lab_provider") == "bootcamp":
             header = "Bootcamp 平台已执行的 SQL 证据\n" + header
@@ -312,21 +347,42 @@ def build_query_db_tool(*, query_dependency: str = "query_db", provider: str | N
             },
         )
 
+    description = (
+        "数据库查询：对已配置的本地数据源执行一条只读 SELECT，返回列与数据行。"
+        "只允许查询配置里勾选的表。未配置本地连接时，若环境提供了 AZAI 则回退远程查询。"
+        "只允许单条 SELECT；执行失败或结果为空时应观察原因并调整 SQL 或换用其他工具。"
+        "返回给你的表格最多 30 行；超过 30 行时必须再调用 export_xlsx 把完整结果交给用户下载。"
+    )
+    if semantic:
+        description = (
+            "数据库查询。优先传 semantic（语义层查询）：只需给出指标、维度、过滤和时间，"
+            "系统按已发布的指标定义编译 SQL 并直连执行，口径由定义保证。"
+            "语义层返回「不在指标体系内 / 不支持该维度」时，才改用实验室生成的 sql。"
+            "返回给你的表格最多 30 行；超过 30 行时必须再调用 export_xlsx 把完整结果交给用户下载。"
+        )
     return ToolSpec(
         name="query_db",
-        description=(
-            "数据库查询：对已配置的本地数据源执行一条只读 SELECT，返回列与数据行。"
-            "只允许查询配置里勾选的表。未配置本地连接时，若环境提供了 AZAI 则回退远程查询。"
-            "只允许单条 SELECT；执行失败或结果为空时应观察原因并调整 SQL 或换用其他工具。"
-            "返回给你的表格最多 30 行；超过 30 行时必须再调用 export_xlsx 把完整结果交给用户下载。"
+        description=description,
+        parameters=(
+            {
+                "type": "object",
+                "properties": {
+                    "semantic": SEMANTIC_PARAMETER,
+                    "sql": {
+                        "type": "string",
+                        "description": "一条完整的只读 SELECT 语句；仅在语义层不覆盖时使用",
+                    },
+                },
+            }
+            if semantic
+            else {
+                "type": "object",
+                "properties": {
+                    "sql": {"type": "string", "description": "一条完整的只读 SELECT 语句"},
+                },
+                "required": ["sql"],
+            }
         ),
-        parameters={
-            "type": "object",
-            "properties": {
-                "sql": {"type": "string", "description": "一条完整的只读 SELECT 语句"},
-            },
-            "required": ["sql"],
-        },
         executor=execute,
     )
 

@@ -1,6 +1,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import ChatView from './views/ChatView.vue'
 import KnowledgeView from './views/KnowledgeView.vue'
+import SemanticLayerView from './views/SemanticLayerView.vue'
 import ReviewView from './views/ReviewView.vue'
 import TraceView from './views/TraceView.vue'
 import AdminHistoryView from './views/AdminHistoryView.vue'
@@ -34,6 +35,7 @@ export const router = createRouter({
     { path: '/insights', name: 'insights', component: InsightsView, meta: { requiresAuth: true } },
     { path: '/knowledge', name: 'knowledge', component: KnowledgeView, meta: { requiresAuth: true, standalone: true } },
     { path: '/admin/knowledge', name: 'admin-knowledge', component: KnowledgeView, meta: { requiresAuth: true, standalone: true, roles: ['admin', 'knowledge_reviewer'] } },
+    { path: '/admin/semantic', name: 'admin-semantic', component: SemanticLayerView, meta: { requiresAuth: true, standalone: true, roles: ['admin', 'knowledge_reviewer'] } },
     { path: '/admin/history', name: 'admin-history', component: AdminHistoryView, meta: { requiresAuth: true, standalone: true, roles: ['admin'] } },
     { path: '/admin/trajectory', name: 'admin-trajectory', component: AdminHistoryView, meta: { requiresAuth: true, standalone: true, roles: ['admin'] } },
     { path: '/admin/eval-batches', name: 'admin-eval-batches', component: AdminEvalView, meta: { requiresAuth: true, standalone: true, roles: ['admin'] } },

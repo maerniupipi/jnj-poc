@@ -166,6 +166,23 @@ CREATE TABLE registered_tools (
 
 CREATE UNIQUE INDEX ix_registered_tools_name ON registered_tools (name);
 
+CREATE TABLE semantic_layer_revisions (
+	id VARCHAR(64) NOT NULL,
+	version INTEGER NOT NULL,
+	status VARCHAR(16) NOT NULL,
+	content JSON NOT NULL,
+	note TEXT NOT NULL,
+	created_by VARCHAR(64),
+	published_at DATETIME,
+	created_at DATETIME NOT NULL,
+	updated_at DATETIME NOT NULL,
+	PRIMARY KEY (id)
+);
+
+CREATE INDEX ix_semantic_layer_revisions_status ON semantic_layer_revisions (status);
+
+CREATE UNIQUE INDEX ix_semantic_layer_revisions_version ON semantic_layer_revisions (version);
+
 CREATE TABLE skill_packs (
 	id VARCHAR(64) NOT NULL,
 	name VARCHAR(160) NOT NULL,
@@ -676,4 +693,4 @@ CREATE UNIQUE INDEX uq_session_patch_one_active_topic ON session_domain_patches 
 
 CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL PRIMARY KEY);
 
-INSERT INTO alembic_version (version_num) VALUES ('20261204_0025');
+INSERT INTO alembic_version (version_num) VALUES ('20261209_0026');

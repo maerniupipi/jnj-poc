@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, ref } from 'vue'
 import { showToast } from '../../store.js'
 import { downloadRunExport, exportIdsFromHref } from '../../utils/xlsxDownload.js'
 import SubAgentMark from './SubAgentMark.vue'
+import { metricNames } from '../../utils/semanticLayer.js'
 
 const NestedTrace = defineAsyncComponent(() => import('./AgentTrace.vue'))
 
@@ -51,6 +52,13 @@ async function downloadXlsx() {
 
 const candidates = computed(() => props.tool.preview?.candidates || [])
 
+// query_db 走语义层时后端在 payload 里带 semantic；证据区据此标明口径来自哪一版定义
+const semantic = computed(() => {
+  const value = props.tool.preview?.semantic
+  if (props.tool.name !== 'query_db' || !value || typeof value !== 'object') return null
+  return { version: value.version, names: metricNames(value), query: value.query || null }
+})
+
 const LOOP_PROMPT_LABELS = {
   loop_prompt_1: '术语词表',
   loop_prompt_2: '口径确认',
@@ -95,6 +103,13 @@ const memorySave = computed(() => {
       <div v-if="argLines.length && !tool.child" class="tool-part">
         <b>参数</b>
         <pre>{{ argLines.join('\n') }}</pre>
+      </div>
+      <div v-if="semantic" class="tool-part semantic-part">
+        <b>语义层<template v-if="semantic.version != null"> v{{ semantic.version }}</template> · 命中指标：{{ semantic.names.join('、') || '—' }}</b>
+        <details v-if="semantic.query">
+          <summary>查看查询 JSON</summary>
+          <pre>{{ JSON.stringify(semantic.query, null, 2) }}</pre>
+        </details>
       </div>
       <div v-if="tool.preview?.sql && !tool.child" class="tool-part">
         <b>SQL</b>
@@ -168,6 +183,7 @@ const memorySave = computed(() => {
 }
 .tool-card.lab .tool-label { color: var(--navy); }
 .tool-card.sql .tool-label { color: var(--gold); }
+.semantic-part summary { color: var(--ink-2); cursor: pointer; font-size: 12px; }
 .tool-card.xlsx .tool-label { color: var(--navy); }
 .xlsx-title { color: var(--ink); font-size: 13px; font-weight: 650; margin: 0 0 4px; }
 .xlsx-meta { color: var(--ink-2); font-size: 12px; margin: 0 0 8px; }

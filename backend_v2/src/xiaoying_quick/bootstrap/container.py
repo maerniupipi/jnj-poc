@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+import logging
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import cast
 
@@ -55,6 +57,9 @@ from xiaoying_quick.infrastructure.persistence.repositories.knowledge import (
 from xiaoying_quick.infrastructure.persistence.repositories.model_configs import (
     SqlAlchemyModelConfigRepository,
 )
+from xiaoying_quick.infrastructure.persistence.repositories.semantic import (
+    SqlAlchemySemanticLayerRepository,
+)
 from xiaoying_quick.infrastructure.persistence.repositories.runs import (
     SqlAlchemyRunRepository,
 )
@@ -88,10 +93,14 @@ from xiaoying_quick.modules.labs import CandidateSQL, LabRequest
 from xiaoying_quick.modules.labs.ports import LabPort
 from xiaoying_quick.modules.models import ModelConfigService
 from xiaoying_quick.modules.runs.service import RunService
+from xiaoying_quick.modules.semantic import prompt_catalog
+from xiaoying_quick.modules.semantic.service import SemanticLayerService
 from xiaoying_quick.shared.ids import new_id
 
 from .lab_runtime import resolve_run_lab_connection
 from .settings import Settings
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class LabUnavailableError(RuntimeError):
@@ -270,7 +279,12 @@ def build_agent_service(
             runtime_prompt = f"\n\n{DEMO_NOTICE}\n通过实验室工具生成SQL，再调用query_db查演示库。"
     artifacts = SqlAlchemyArtifactRepository(database)
     from xiaoying_quick.application.agent_run.business_knowledge import business_knowledge_tools
-    from xiaoying_quick.application.agent_run.mode_prompts import INSIGHT_ADDON, MEMORY_ADDON, REPORT_ADDON
+    from xiaoying_quick.application.agent_run.mode_prompts import (
+        INSIGHT_ADDON,
+        MEMORY_ADDON,
+        REPORT_ADDON,
+        SEMANTIC_ADDON,
+    )
     from xiaoying_quick.infrastructure.persistence.repositories.skill_packs import (
         SqlAlchemySkillPackRepository,
     )
@@ -414,12 +428,30 @@ def build_agent_service(
             database.commit()
 
         evidence_checkpoint = save_evidence
+    semantic_layer, semantic_executor = _semantic_runtime(app, database, provider, connection)
+    semantic_enabled = semantic_layer is not None and semantic_executor is not None
+    if semantic_layer is not None and not semantic_enabled:
+        # 没有直连数据源时不能按语义层取数，但口径仍以它为准（md 已不再重复指标定义）
+        mode_prompt += (
+            "\n\n## 指标口径（只读参考，取数仍走实验室）\n"
+            + prompt_catalog(semantic_layer[0], version=semantic_layer[1])
+        )
+    if semantic_enabled:
+        mode_prompt += SEMANTIC_ADDON + "\n" + prompt_catalog(
+            semantic_layer[0], version=semantic_layer[1]
+        )
+        if provider == "bootcamp":
+            mode_prompt += (
+                "\n注意：上文说 query_db 只回放 Bootcamp 证据、不能执行自写 SQL——"
+                "query_db(semantic=...) 例外，它由语义层编译后直连业务库执行。"
+            )
     primitives = build_primitive_tools(
         lab_ids=lab_ids,
         knowledge_root=knowledge_root,
         max_sales_month=settings.lab_max_sales_month,
         lab_provider=provider,
         mock_enabled=connection.mock_enabled,
+        semantic_enabled=semantic_enabled,
     )
     knowledge_tools = business_knowledge_tools(knowledge_document_ids)
     if run_record:
@@ -584,6 +616,8 @@ def build_agent_service(
             },
             "lab_evidence_checkpoint": evidence_checkpoint,
             "query_db": query_db,
+            "semantic_layer": semantic_layer,
+            "semantic_executor": semantic_executor,
             "local_source": local_source,
             "recall_settings": _recall_settings(database),
             "artifacts": artifacts,
@@ -650,6 +684,59 @@ def _agent_query_fn(settings: Settings, database: Session, app: FastAPI):
         )
 
     return execute
+
+
+@dataclass(frozen=True)
+class SemanticExecutor:
+    """语义层编译 SQL 的直连只读执行器。
+
+    Bootcamp 模式下 query_db(sql=...) 只回放实验室本次执行过的 SQL 证据，跑不了语义层编译出的
+    SQL，所以这里绕开实验室，直接用「数据源」页配置的只读连接（其次 AZAI）。
+    """
+
+    execute: Callable[[str, int], tuple]
+    dialect: str
+    label: str
+
+
+def _semantic_runtime(app: FastAPI, database: Session, provider: str | None, connection):
+    """本轮的语义层：已发布版本（口径来源）与直连执行器（能否按语义层取数）分开返回。
+
+    gilead / xlsx 助手有各自的数据源，演示模式查的是演示库，都不套语义层。
+    """
+
+    if provider in ("gilead", "xlsx") or connection.mock_enabled:
+        return None, None
+    published = SemanticLayerService(
+        SqlAlchemySemanticLayerRepository(database), lambda: new_id("sem")
+    ).published_layer()
+    if published is None:
+        return None, None
+    executor = build_semantic_executor(app, database)
+    if executor is None:
+        _LOGGER.warning("语义层 v%s 已发布，但没有直连数据源，本轮只作口径参考、不按语义层取数", published[1])
+    return published, executor
+
+
+def build_semantic_executor(app: FastAPI, database: Session) -> SemanticExecutor | None:
+    settings = _settings(app)
+    gateway = _local_source_gateway(app, settings, database)
+    bound = gateway.bound()
+    if bound is not None:
+        revision, _ = bound
+
+        def execute_local(sql: str, max_rows: int):
+            try:
+                return gateway.execute(sql, max_rows)
+            except LocalSourceError as exc:
+                raise LabUnavailableError(str(exc)) from exc
+
+        dialect = {"postgresql": "postgres"}.get(revision.dialect.value, revision.dialect.value)
+        return SemanticExecutor(execute=execute_local, dialect=dialect, label="本地数据源")
+    azai = _azai_executor(settings)
+    if azai is not None:
+        return SemanticExecutor(execute=azai, dialect="mysql", label="AZAI")
+    return None
 
 
 def _azai_executor(settings: Settings):

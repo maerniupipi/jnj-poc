@@ -5,12 +5,14 @@ let accessToken = ''
 let unauthorizedHandler = null
 
 export class ApiError extends Error {
-  constructor(message, { status = 0, code = '', details = null } = {}) {
+  constructor(message, { status = 0, code = '', details = null, body = null } = {}) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.details = details
+    // 保留完整响应体：语义层 422 的校验报告放在 error 之外的 report 字段里
+    this.body = body
   }
 }
 
@@ -40,6 +42,7 @@ async function errorFromResponse(response) {
     status: response.status,
     code: detail?.code || payload?.code || '',
     details: detail,
+    body: payload,
   })
 }
 
@@ -205,6 +208,16 @@ export const api = {
   reviewQueue: (state = 'pending_review') => request('GET', query('/api/v2/admin/knowledge/reviews', { state })),
   approveKnowledge: (id, body) => request('POST', `/api/v2/admin/knowledge/reviews/${encodeURIComponent(id)}/approve`, body),
   rejectKnowledge: (id, body) => request('POST', `/api/v2/admin/knowledge/reviews/${encodeURIComponent(id)}/reject`, body),
+
+  semanticLayer: () => request('GET', '/api/v2/semantic/layer'),
+  semanticRevisions: () => request('GET', '/api/v2/semantic/revisions'),
+  semanticRevision: version => request('GET', `/api/v2/semantic/revisions/${encodeURIComponent(version)}`),
+  saveSemanticDraft: (content, note = '') => request('PUT', '/api/v2/semantic/draft', { content, note }),
+  discardSemanticDraft: () => request('DELETE', '/api/v2/semantic/draft'),
+  validateSemantic: body => request('POST', '/api/v2/semantic/validate', body),
+  publishSemantic: () => request('POST', '/api/v2/semantic/publish'),
+  rollbackSemantic: version => request('POST', `/api/v2/semantic/revisions/${encodeURIComponent(version)}/rollback`),
+  previewSemantic: body => request('POST', '/api/v2/semantic/preview', body),
 
   dataSources: () => request('GET', '/api/v2/admin/data-sources'),
   workspaceBoards: () => request('GET', '/api/v2/workspace/boards'),

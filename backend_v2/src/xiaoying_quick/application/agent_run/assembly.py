@@ -61,6 +61,7 @@ def build_primitive_tools(
     max_sales_month: str | None = None,
     lab_provider: str | None = None,
     mock_enabled: bool = False,
+    semantic_enabled: bool = False,
 ) -> dict[str, ToolSpec]:
     labs = tuple(lab_ids)
     primitives = {
@@ -70,7 +71,7 @@ def build_primitive_tools(
         "inspect_schema": build_inspect_schema_tool(),
         "generate_sql": build_generate_sql_tool(labs),
         "validate_sql": build_validate_sql_tool(),
-        "query_db": build_query_db_tool(),
+        "query_db": build_query_db_tool(semantic=semantic_enabled),
         "export_xlsx": build_export_xlsx_tool(),
         "render_report": build_render_report_tool(),
         "knowledge_search": build_knowledge_search_tool(),
