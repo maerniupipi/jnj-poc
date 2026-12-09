@@ -1947,6 +1947,9 @@ def _event_preview(payload: Mapping[str, Any]) -> dict[str, Any]:
         "download_path",
         "export_id",
         "row_count",
+        # 语义层：版本、命中指标、解析后的查询，前端证据区据此展示「语义层 vN · 命中指标」
+        "semantic",
+        "semantic_error",
     ):
         if key in payload:
             value = payload[key]
@@ -2158,6 +2161,15 @@ def _fact_text(arguments: str, payload: Mapping[str, Any]) -> str:
     preview = ""
     if isinstance(first, list) and first:
         preview = "；首行 " + " | ".join(str(cell) for cell in first[:4])[:80]
+    semantic = payload.get("semantic")
+    if isinstance(semantic, Mapping):
+        # 语义查询没有 sql 参数；台账记指标与窗口，比截断的编译 SQL 更有用
+        labels = semantic.get("labels") or {}
+        metrics = "、".join(str(labels.get(m, m)) for m in semantic.get("metrics") or [])
+        dims = "、".join(str(labels.get(d, d)) for d in semantic.get("dimensions") or [])
+        windows = "；".join(f"{v}" for v in (semantic.get("time_ranges") or {}).values())
+        scope = f"指标 {metrics}" + (f"，按 {dims}" if dims else "") + (f"，窗口 {windows}" if windows else "")
+        return f"查询成功，共 {len(rows)} 行{preview}。语义层 v{semantic.get('version')}：{scope}"
     return f"查询成功，共 {len(rows)} 行{preview}。SQL：{sql}"
 
 

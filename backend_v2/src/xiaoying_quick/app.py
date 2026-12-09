@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 from collections.abc import AsyncIterator
@@ -38,6 +39,7 @@ from xiaoying_quick.api.routers import (
     model_configs,
     registered_tools,
     runs,
+    semantic,
     skill_packs,
     snapshots,
     sso,
@@ -184,6 +186,11 @@ def create_app(
                 runtime_settings.knowledge_root,
             )
             try:
+                _seed_semantic_layer(runtime_session_factory, runtime_settings.knowledge_root)
+            except Exception:
+                # 种子坏了不能挡启动：语义层缺席时问答退回原链路
+                _LOGGER.warning("semantic layer seed failed", exc_info=True)
+            try:
                 _seed_env_model(
                     runtime_settings,
                     runtime_session_factory,
@@ -319,6 +326,7 @@ def create_app(
     app.include_router(skill_packs.public_router)
     app.include_router(snapshots.router)
     app.include_router(knowledge.router)
+    app.include_router(semantic.router)
     app.include_router(memory.router)
     app.include_router(audit.router)
     app.include_router(usage.router)
@@ -449,6 +457,23 @@ def _seed_env_model(
             timeout_seconds=min(float(settings.model_timeout_seconds), 300.0),
             activate=True,
         )
+
+
+def _seed_semantic_layer(session_factory: SessionFactory, knowledge_root: Path) -> None:
+    """表为空时导入 knowledge_root/semantic/*.json 种子；已有任何版本就不动。"""
+
+    seed_dir = knowledge_root.expanduser().resolve() / "semantic"
+    seeds = sorted(seed_dir.glob("*.json")) if seed_dir.is_dir() else []
+    if not seeds:
+        _LOGGER.warning("semantic layer seed not found under %s; 问答将不启用语义层", seed_dir)
+        return
+    content = json.loads(seeds[0].read_text(encoding="utf-8"))
+    with session_scope(session_factory) as session:
+        revision = semantic.semantic_service(session).seed_if_empty(
+            content, note=f"初始种子 {seeds[0].name}"
+        )
+    if revision is not None:
+        _LOGGER.info("semantic layer seeded from %s as v%s", seeds[0].name, revision.version)
 
 
 def _seed_and_warm_knowledge(

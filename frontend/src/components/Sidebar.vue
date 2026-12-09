@@ -22,6 +22,7 @@ const adminLinks = computed(() => {
   }
   if (['admin', 'knowledge_reviewer'].includes(store.user?.role)) {
     links.push({ to: '/admin/knowledge', name: 'admin-knowledge', icon: 'knowledge', label: '知识库' })
+    links.push({ to: '/admin/semantic', name: 'admin-semantic', icon: 'grid', label: '语义层' })
     links.push({ to: '/review', name: 'review', icon: 'review', label: '知识审核' })
   }
   if (['admin', 'data_source_admin'].includes(store.user?.role)) links.push({ to: '/data-sources', name: 'data-sources', icon: 'source', label: '数据源' })
@@ -41,7 +42,7 @@ const adminLinks = computed(() => {
 const groups = computed(() => [
   { title: '业务管理', items: ['chatbots', 'users', 'branding'] },
   { title: '运行管理', items: ['admin-history', 'admin-trajectory', 'admin-eval-batches', 'audit', 'ops', 'usage'] },
-  { title: '知识与数据', items: ['admin-knowledge', 'review', 'data-sources'] },
+  { title: '知识与数据', items: ['admin-knowledge', 'admin-semantic', 'review', 'data-sources'] },
   { title: '问数配置', items: ['agents', 'tools', 'lab-connection', 'skill-packs', 'models'] },
 ].map(group => ({ title: group.title, links: group.items.map(name => adminLinks.value.find(link => link.name === name)).filter(Boolean) })).filter(group => group.links.length))
 

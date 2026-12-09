@@ -38,6 +38,7 @@ from xiaoying_quick.infrastructure.persistence.models.lab_connection import LabC
 from xiaoying_quick.infrastructure.persistence.models.model_configs import ModelConfigModel
 from xiaoying_quick.infrastructure.persistence.models.registered_tools import RegisteredToolModel
 from xiaoying_quick.infrastructure.persistence.models.runs import RunEventModel, RunModel
+from xiaoying_quick.infrastructure.persistence.models.semantic import SemanticLayerRevisionModel
 from xiaoying_quick.infrastructure.persistence.models.skill_packs import SkillPackModel
 from xiaoying_quick.infrastructure.persistence.models.usage import UsageEventModel
 
@@ -69,6 +70,7 @@ __all__ = [
     "RunEventModel",
     "RunModel",
     "SchemaSnapshotModel",
+    "SemanticLayerRevisionModel",
     "SessionDomainPatchModel",
     "SkillPackModel",
     "SourceLabModel",

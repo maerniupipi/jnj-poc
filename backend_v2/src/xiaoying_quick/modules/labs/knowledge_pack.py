@@ -8,6 +8,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from xiaoying_quick.modules.semantic import SemanticLayer, lab_formulas, lab_glossary
+
 LOOP_PROMPT_KEYS = tuple(f"loop_prompt_{index}" for index in range(1, 6))
 _SLOT_LIMIT = 4000
 
@@ -150,9 +152,22 @@ def pack_from_documents(
     time_anchor: str = "",
     unconfirmed_preferences: Sequence[str] = (),
     upstream_context: str = "",
+    semantic_layer: SemanticLayer | None = None,
 ) -> dict[str, str]:
     """Load glossary and formulas from published markdown."""
 
+    if semantic_layer is not None:
+        # 语义层是指标与术语的唯一来源；md 瘦身后已不再含这些表格
+        return pack_loop_prompts(
+            query=query,
+            glossary=lab_glossary(semantic_layer),
+            bindings=bindings,
+            confirmed=confirmed,
+            time_anchor=time_anchor,
+            kpi_formulas=lab_formulas(semantic_layer, query),
+            unconfirmed_preferences=unconfirmed_preferences,
+            upstream_context=upstream_context,
+        )
     business = _read_named(knowledge_root, "业务知识.md")
     lab_md = _read_lab_markdown(knowledge_root, lab_id)
     glossary = {
