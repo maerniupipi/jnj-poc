@@ -5,7 +5,7 @@ import { api } from '../api/backend.js'
 import { formatDate, showToast } from '../store.js'
 import {
   ORG_DIMENSION, filterOptions, filterUsers, formatRows, grantsNothing, groupPayload, groupsOfUser, hiddenModels,
-  isUnrestrictedRole, matchesPrefix, orgCoverage, orgSelection, prefixCoverage, prefixSuggestion, roleLabel,
+  isUnrestrictedRole, matchesPrefix, orgCoverage, orgSelection, prefixCoverage, prefixSuggestion, publicModels, roleLabel,
   ruleSummary, scopeModeLabel, splitCodes, userScopeStatus,
 } from '../utils/dataPermission.js'
 
@@ -49,6 +49,7 @@ const userById = computed(() => Object.fromEntries(users.value.map(u => [u.id, u
 const labelOf = id => (id === ORG_DIMENSION ? orgLabel.value : dimensions.value.find(d => d.id === id)?.label || id)
 const optionByValue = computed(() => Object.fromEntries(options.value.map(o => [String(o.value), o])))
 const hidden = computed(() => hiddenModels(dimensions.value))
+const shared = computed(() => publicModels(dimensions.value))
 
 const isPicked = value => form.codes.includes(String(value)) || matchesPrefix(value, form.prefixes)
 const filteredOptions = computed(() => {
@@ -489,6 +490,11 @@ onMounted(loadAll)
                   <p>{{ hidden.map(m => m.label || m.id).join('、') }}</p>
                   <small>如需开放给所有人，在<router-link :to="{ name: 'admin-semantic' }">语义层</router-link>里把对应模型设为「公开数据」。</small>
                 </details>
+                <details v-if="shared.length" class="dp-shared">
+                  <summary>另有 {{ shared.length }} 类公开数据，所有账号都能查到全量 <span>（没有{{ orgLabel }}信息，不按范围过滤）</span></summary>
+                  <p>{{ shared.map(m => m.label || m.id).join('、') }}</p>
+                  <small>要收回，在<router-link :to="{ name: 'admin-semantic' }">语义层</router-link>里取消对应模型的「公开数据」。</small>
+                </details>
               </template>
             </section>
 
@@ -710,6 +716,12 @@ onMounted(loadAll)
 .dp-hidden p { margin: 6px 0 2px; color: var(--ink); overflow-wrap: anywhere; }
 .dp-hidden small { color: var(--ink-2); font-size: 12px; }
 .dp-hidden a { color: var(--accent); margin: 0 2px; }
+.dp-shared { border: 1px solid var(--line); background: #f6f7f9; border-radius: 8px; padding: 7px 12px; font-size: 12.5px; }
+.dp-shared summary { cursor: pointer; color: var(--ink-2); font-weight: 600; font-size: 12.5px; line-height: 1.6; margin-top: 0; }
+.dp-shared summary span { font-size: 12px; font-weight: 400; }
+.dp-shared p { margin: 6px 0 2px; color: var(--ink); overflow-wrap: anywhere; }
+.dp-shared small { color: var(--ink-2); font-size: 12px; }
+.dp-shared a { color: var(--accent); margin: 0 2px; }
 .dp-error-text { color: var(--danger); font-size: 13px; margin: 0; }
 
 /* 保存条贴在表单底部，长表单也不用滚到最后才能保存 */

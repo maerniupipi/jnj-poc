@@ -15,7 +15,7 @@ from sqlglot import exp
 from sqlglot.errors import ParseError
 
 from xiaoying_quick.modules.agent import AgentToolContext, ToolCallResult
-from xiaoying_quick.application.data_scope import scope_summary
+from xiaoying_quick.application.data_scope import scope_note, scope_summary
 from xiaoying_quick.modules.semantic import (
     ScopeDenied,
     SemanticCompileError,
@@ -252,10 +252,10 @@ def prepare_composed_query(
             },
         )
     described = "；".join(f"{rs.name}({', '.join(rs.columns)})" for rs in result_sets)
-    scope_note = "" if data_scope is None else f"已按数据范围过滤（{scope_summary(data_scope, layer)['description']}）。"
+    note, public_models = scope_note(data_scope, layer, info["models"])
     header = (
         f"语义层 v{version} 拼接查询：{len(result_sets)} 个子查询各自编译并验证后拼成一条 SQL，"
-        f"直连执行（{executor.label}）。{scope_note}结果集：{described}。比率列为小数。\n"
+        f"直连执行（{executor.label}）。{note}结果集：{described}。比率列为小数。\n"
     )
     payload = {
         "semantic": {
@@ -273,7 +273,7 @@ def prepare_composed_query(
                 "sql": outer_sql,
             },
         },
-        "data_scope": scope_summary(data_scope, layer),
+        "data_scope": {**scope_summary(data_scope, layer), "public_models": public_models},
     }
     return PreparedSemanticQuery(
         sql=final_sql,
@@ -294,6 +294,7 @@ def _result_sets(
     units: dict[str, str] = {}
     time_ranges: dict[str, str] = {}
     metrics: list[str] = []
+    models: list[str] = []
     serial = 0
 
     def define(name: str, statement: exp.Expression) -> None:
@@ -318,6 +319,7 @@ def _result_sets(
         labels.update(compiled.labels)
         units.update(compiled.units)
         metrics.extend(metric for metric in compiled.metrics if metric not in metrics)
+        models.extend(model for model in compiled.models if model not in models)
         time_ranges.update({f"{name}:{model}": text for model, text in compiled.time_ranges.items()})
 
     for part in _items(arguments.get("sql_parts")):
@@ -346,7 +348,7 @@ def _result_sets(
             )
         define(name, _statement(builder(source, spec, dialect), dialect, f"模板 {name}"))
 
-    info = {"labels": labels, "units": units, "time_ranges": time_ranges, "metrics": metrics}
+    info = {"labels": labels, "units": units, "time_ranges": time_ranges, "metrics": metrics, "models": models}
     return result_sets, inner_ctes, info
 
 

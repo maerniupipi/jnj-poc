@@ -226,3 +226,47 @@ def test_restricted_sql_without_semantic_layer_is_refused() -> None:
 def test_unrestricted_sql_untouched() -> None:
     result = _run({"sql": "SELECT SUM(amt) AS total FROM sales"}, scope=None, semantic=False)
     assert result.payload["rows"] == [[1000.0]] and "data_scope" not in result.payload
+
+
+def test_public_model_is_labelled_as_unfiltered() -> None:
+    import dataclasses
+
+    public_layer = dataclasses.replace(
+        LAYER, models=tuple(dataclasses.replace(m, public=m.id == "nts") for m in LAYER.models)
+    )
+    execute = _executor()
+    extras = {
+        "lab_provider": "local", "lab_mock_enabled": False, "query_db": execute,
+        "semantic_layer": (public_layer, 3), "semantic_executor": _Exec(execute=execute), "data_scope": ORG_SCOPE,
+    }
+    context = AgentToolContext(run_id="r", session_id="s", actor_id="u", emit=lambda *_: None, extras=extras)
+    run = lambda args: asyncio.run(build_query_db_tool(semantic=True).executor(context, args))  # noqa: E731
+
+    only_public = run({"semantic": {"metrics": ["nts"], "time": {"window": "ytd", "anchor": "2026-02"}}})
+    assert only_public.ok, only_public.output
+    assert only_public.payload["rows"] == [[5.0]]
+    # 只有公开数据时不能说「已按数据范围过滤」，要说明是全量
+    assert "已按数据范围过滤" not in only_public.output
+    assert "「NTS」是公开数据" in only_public.output and "全量" in only_public.output
+    assert only_public.payload["data_scope"]["public_models"] == ["NTS"]
+
+    mixed = run({"semantic": {"metrics": ["act", "nts"], "time": {"window": "ytd", "anchor": "2026-02"}}})
+    assert mixed.ok, mixed.output
+    assert "已按数据范围过滤" in mixed.output and "「NTS」是公开数据" in mixed.output
+
+
+def test_scope_prompt_mentions_public_data() -> None:
+    import dataclasses
+
+    from xiaoying_quick.application.data_scope import scope_prompt
+
+    public_layer = dataclasses.replace(
+        LAYER, models=tuple(dataclasses.replace(m, public=m.id == "nts") for m in LAYER.models)
+    )
+    denied = scope_prompt(SemanticScope(grants=()), public_layer)
+    # 没有权限组也能查公开数据，其他的照样拒绝
+    assert "只能查询公开数据" in denied and "NTS" in denied and "不要调用 query_db" not in denied
+    assert "不要调用 query_db" in scope_prompt(SemanticScope(grants=()), LAYER)
+    restricted = scope_prompt(ORG_SCOPE, public_layer)
+    assert "NTS" in restricted and "全量" in restricted
+    assert "全量" not in scope_prompt(ORG_SCOPE, LAYER)

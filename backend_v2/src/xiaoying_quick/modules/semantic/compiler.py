@@ -43,6 +43,8 @@ class CompiledQuery:
     units: Mapping[str, str]
     time_ranges: Mapping[str, str] = field(default_factory=dict)
     anchor: str | None = None
+    # 这次查询实际取数的语义模型；用来说明哪些数按数据范围过滤、哪些是公开数据的全量
+    models: tuple[str, ...] = ()
 
     @property
     def columns(self) -> tuple[str, ...]:
@@ -121,6 +123,7 @@ def compile_query(
         units=units,
         time_ranges=time_ranges,
         anchor=time_spec.anchor,
+        models=tuple(dict.fromkeys(leaf.model for leaf in leaves.values() if leaf.model)),
     )
 
 

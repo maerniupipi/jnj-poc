@@ -8,6 +8,7 @@ import {
   grantsNothing,
   groupPayload,
   hiddenModels,
+  publicModels,
   isUnrestrictedRole,
   orgCoverage,
   orgSelection,
@@ -161,6 +162,8 @@ test('roles, scope modes and hidden models', () => {
     uncovered_models: [{ id: 'nts', label: 'NTS', public: false }, { id: 'lt', label: 'LT', public: true }],
   }]
   assert.deepEqual(hiddenModels(dimensions).map(m => m.id), ['nts'])
+  assert.deepEqual(publicModels(dimensions).map(m => m.id), ['lt'])
+  assert.deepEqual(publicModels([]), [])
   assert.deepEqual(hiddenModels([], 'org'), [])
 })
 

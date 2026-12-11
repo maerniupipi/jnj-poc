@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from xiaoying_quick.application.data_scope import scope_summary
+from xiaoying_quick.application.data_scope import scope_note, scope_summary
 from xiaoying_quick.modules.agent import AgentToolContext, ToolCallResult
 from xiaoying_quick.modules.semantic import (
     SemanticCompileError,
@@ -137,9 +137,9 @@ def prepare_semantic_query(
     labels = dict(compiled.labels)
     units = dict(compiled.units)
     windows = "；".join(f"{k}：{v}" for k, v in compiled.time_ranges.items())
-    scope_note = "" if data_scope is None else f"已按数据范围过滤（{scope_summary(data_scope, layer)['description']}）。"
+    note, public_models = scope_note(data_scope, layer, compiled.models)
     header = (
-        f"语义层 v{version} 编译并直连执行（{executor.label}）。{scope_note}"
+        f"语义层 v{version} 编译并直连执行（{executor.label}）。{note}"
         f"指标：{'、'.join(labels.get(m, m) for m in compiled.metrics)}；"
         f"时间窗口：{windows or '不限'}。比率列为小数。\n"
     )
@@ -153,7 +153,7 @@ def prepare_semantic_query(
             "units": units,
             "time_ranges": dict(compiled.time_ranges),
         },
-        "data_scope": scope_summary(data_scope, layer),
+        "data_scope": {**scope_summary(data_scope, layer), "public_models": public_models},
     }
     return PreparedSemanticQuery(
         sql=compiled.sql,

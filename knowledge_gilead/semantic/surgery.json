@@ -181,7 +181,8 @@
           "expr": "{t}.qty",
           "filter": "{t}.bp_type = 'FBP'"
         }
-      ]
+      ],
+      "public": true
     },
     {
       "id": "vbp_bp",
@@ -199,7 +200,8 @@
           "expr": "CAST({t}.jjmc_bp_value AS DECIMAL(20, 4))",
           "filter": "{t}.jjmc_bp_typename = 'IMS' AND {t}.jjmc_vbp_or_non_vbpname = 'VBP'"
         }
-      ]
+      ],
+      "public": true
     },
     {
       "id": "lt_ims",
@@ -217,7 +219,8 @@
           "expr": "{t}.jjmc_target_value",
           "filter": "{t}.jjmc_target_typename = 'LT' AND {t}.jjmc_module = 'IMS'"
         }
-      ]
+      ],
+      "public": true
     },
     {
       "id": "daily",
@@ -234,7 +237,8 @@
           "agg": "sum",
           "expr": "{t}.amount"
         }
-      ]
+      ],
+      "public": true
     },
     {
       "id": "ncs_target",
@@ -247,7 +251,8 @@
           "agg": "count_distinct",
           "expr": "{t}.customer_code"
         }
-      ]
+      ],
+      "public": true
     },
     {
       "id": "sfe_events",
@@ -302,7 +307,8 @@
           "agg": "sum",
           "expr": "CASE WHEN {t}.is_weekend = 'False' THEN 1 ELSE 0 END"
         }
-      ]
+      ],
+      "public": true
     },
     {
       "id": "vbp_execution",
@@ -320,7 +326,8 @@
           "agg": "max",
           "expr": "{t}.rank_by_ims_bp"
         }
-      ]
+      ],
+      "public": true
     },
     {
       "id": "kpi_bp",
@@ -338,7 +345,8 @@
           "expr": "CAST({t}.jjmc_target_value AS DECIMAL(20, 4))",
           "filter": "{t}.jjmc_kpi_name_idname = 'Penetration'"
         }
-      ]
+      ],
+      "public": true
     }
   ],
   "dimensions": [
@@ -659,7 +667,7 @@
           "expr": "{t}.org_id"
         }
       },
-      "description": "人员组织架构编码（销售辖区），编码为层级结构。也是行级数据权限的切分维度：受限账号只能看到所属组织的数据；没有绑定组织的表（NTS、LT、日表等）默认对受限账号不可见。IMS BP 按辖区分配（表名 current_territory），已绑定组织，若业务确认不按组织分配可删除该绑定。"
+      "description": "人员组织架构编码（销售辖区），编码为层级结构。也是行级数据权限的切分维度：受限账号只能看到所属组织的数据。没有组织字段的模型（NTS、VBP 计划、LT、日表、NCS 目标医院、日历、VBP 执行期、渗透率目标）设为公开数据，所有账号都能查到全量。IMS BP 按辖区分配（表名 current_territory），已绑定组织，若业务确认不按组织分配可删除该绑定。"
     },
     {
       "id": "level2_tag",

@@ -188,6 +188,12 @@ export function hiddenModels(dimensions, dimension = ORG_DIMENSION) {
   return (target?.uncovered_models || []).filter(model => !model.public)
 }
 
+// 没有该维度、已设为公开的语义模型：所有账号都看全量，不按范围过滤
+export function publicModels(dimensions, dimension = ORG_DIMENSION) {
+  const target = (dimensions || []).find(item => item.id === dimension)
+  return (target?.uncovered_models || []).filter(model => model.public)
+}
+
 export function formatRows(rows) {
   return typeof rows === 'number' ? rows.toLocaleString('zh-CN') : ''
 }
