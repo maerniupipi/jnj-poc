@@ -1236,8 +1236,15 @@
         },
         "sfe_events": {
           "expr": "{t}.org_id"
+        },
+        "ims_bp": {
+          "expr": "{t}.org_id"
+        },
+        "vbp_contract": {
+          "expr": "{t}.org_id"
         }
-      }
+      },
+      "description": "人员组织架构编码（销售辖区），编码为层级结构。也是行级数据权限的切分维度：受限账号只能看到所属组织的数据；没有绑定组织的表（NTS、LT、日表等）默认对受限账号不可见。IMS BP 按辖区分配（表名 current_territory），已绑定组织，若业务确认不按组织分配可删除该绑定。"
     },
     {
       "id": "level2_tag",

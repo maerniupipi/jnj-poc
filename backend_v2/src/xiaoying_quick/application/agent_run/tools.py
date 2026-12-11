@@ -37,6 +37,8 @@ from xiaoying_quick.modules.context import (
 from xiaoying_quick.modules.knowledge import CandidateRequest, KnowledgeScope, MemoryWriteRequest
 from xiaoying_quick.modules.labs import LabRequest
 from xiaoying_quick.modules.labs.contracts import LabContractError
+from xiaoying_quick.application.data_scope import scope_summary
+from xiaoying_quick.modules.semantic import ScopeDenied, rewrite_sql_with_scope
 from xiaoying_quick.application.agent_run.semantic_exec import (
     SEMANTIC_PARAMETER,
     prepare_semantic_query,
@@ -286,6 +288,10 @@ def build_query_db_tool(
             dialect = prepared.dialect
         else:
             dialect = {"gilead": "postgres", "xlsx": "sqlite"}.get(source.get("lab_provider"), "mysql")
+            restricted = _restrict_sql_to_scope(context, sql, dialect, source)
+            if isinstance(restricted, ToolCallResult):
+                return restricted
+            sql = restricted
         rejection = _check_select_only(sql, dialect)
         if rejection is not None:
             return ToolCallResult(ok=False, output=rejection)
@@ -532,6 +538,42 @@ def _export_filename(title: str) -> str:
     cleaned = re.sub(r'[\\/:*?"<>|]', " ", title)
     cleaned = " ".join(cleaned.split()).strip() or "查询结果"
     return f"{cleaned[:60]}.xlsx"
+
+
+def _restrict_sql_to_scope(
+    context: AgentToolContext, sql: str, dialect: str, source: dict[str, Any]
+) -> str | ToolCallResult:
+    """受限账号的手写 SQL：事实表替换成带范围条件的子查询；做不到就拒绝。"""
+
+    try:
+        data_scope = context.dependency("data_scope")
+    except LookupError:
+        data_scope = None
+    if data_scope is None:
+        return sql
+    if data_scope.denied:
+        return ToolCallResult(ok=False, output="当前账号尚未获得数据范围授权，不能查询业务数据。请告知用户联系管理员。")
+    if source.get("lab_provider") == "bootcamp":
+        # Bootcamp 模式下这里只回放实验室执行过的 SQL，结果已聚合，没法再按范围过滤
+        return ToolCallResult(
+            ok=False,
+            output="受数据范围限制的账号只能通过语义层查询（query_db 的 semantic 参数），不能使用实验室生成的 SQL。",
+        )
+    try:
+        published = context.dependency("semantic_layer")
+    except LookupError:
+        published = None
+    if not published:
+        return ToolCallResult(
+            ok=False, output="按数据范围过滤需要已发布的语义层，当前未启用，受限账号暂时不能查数。"
+        )
+    layer = published[0]
+    try:
+        rewritten = rewrite_sql_with_scope(sql, layer, data_scope, dialect=dialect)
+    except ScopeDenied as exc:
+        return ToolCallResult(ok=False, output=f"数据范围限制：{exc.message}。请如实告知用户。")
+    source["data_scope"] = scope_summary(data_scope, layer)
+    return rewritten
 
 
 def _check_select_only(sql: str, dialect: str = "mysql") -> str | None:

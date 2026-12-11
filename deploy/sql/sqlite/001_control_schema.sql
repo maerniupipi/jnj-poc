@@ -53,6 +53,20 @@ CREATE INDEX ix_audit_events_actor_id ON audit_events (actor_id);
 
 CREATE INDEX ix_audit_resource_created ON audit_events (resource_id, created_at);
 
+CREATE TABLE data_permission_groups (
+	id VARCHAR(64) NOT NULL,
+	name VARCHAR(128) NOT NULL,
+	description TEXT NOT NULL,
+	all_data BOOLEAN NOT NULL,
+	rules JSON NOT NULL,
+	created_by VARCHAR(64),
+	created_at DATETIME NOT NULL,
+	updated_at DATETIME NOT NULL,
+	PRIMARY KEY (id)
+);
+
+CREATE UNIQUE INDEX ix_data_permission_groups_name ON data_permission_groups (name);
+
 CREATE TABLE data_sources (
 	id VARCHAR(64) NOT NULL,
 	name VARCHAR(160) NOT NULL,
@@ -259,6 +273,16 @@ CREATE TABLE chat_sessions (
 CREATE INDEX ix_chat_sessions_owner_favorited ON chat_sessions (owner_id, favorited_at);
 
 CREATE INDEX ix_chat_sessions_owner_updated ON chat_sessions (owner_id, updated_at);
+
+CREATE TABLE data_permission_members (
+	group_id VARCHAR(64) NOT NULL,
+	user_id VARCHAR(64) NOT NULL,
+	PRIMARY KEY (group_id, user_id),
+	FOREIGN KEY(group_id) REFERENCES data_permission_groups (id) ON DELETE CASCADE,
+	FOREIGN KEY(user_id) REFERENCES identity_users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_data_permission_members_user_id ON data_permission_members (user_id);
 
 CREATE TABLE data_source_schema_snapshots (
 	id VARCHAR(64) NOT NULL,
@@ -691,4 +715,4 @@ CREATE UNIQUE INDEX uq_session_patch_one_active_topic ON session_domain_patches 
 
 CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL PRIMARY KEY);
 
-INSERT INTO alembic_version (version_num) VALUES ('20261209_0026');
+INSERT INTO alembic_version (version_num) VALUES ('20261210_0027');

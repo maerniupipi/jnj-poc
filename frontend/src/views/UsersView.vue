@@ -2,14 +2,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { api } from '../api/backend.js'
 import SimulationFields from '../components/SimulationFields.vue'
-import { formatDate, showToast } from '../store.js'
-
-const ROLE_LABEL = {
-  admin: '管理员',
-  knowledge_reviewer: '知识审核员',
-  data_source_admin: '数据源管理员',
-  user: '业务用户',
-}
+import { formatDate, showToast, store } from '../store.js'
+import { ROLE_LABEL, ROLE_OPTIONS, roleScopeHint, scopeModeLabel, userScopeStatus } from '../utils/dataPermission.js'
 
 const users = ref([])
 const loading = ref(true)
@@ -20,6 +14,7 @@ const savingEdit = ref(false)
 const deletingId = ref('')
 const form = reactive(emptyForm())
 const editSimulation = reactive(emptySimulation())
+const editRole = ref('user')
 
 function emptySimulation() {
   return {
@@ -38,6 +33,8 @@ function emptyForm() {
     username: '',
     password: '',
     display_name: '',
+    // 默认普通用户：管理员不受行级数据权限约束，默认建管理员会让数据权限形同虚设
+    role: 'user',
     simulation: emptySimulation(),
   }
 }
@@ -58,9 +55,16 @@ const canSubmit = computed(() => (
 ))
 
 const editingUser = computed(() => users.value.find(user => user.id === editingId.value) || null)
+// 后端不允许改自己的角色，前端提前禁用，免得点了保存才报 422
+const editingSelf = computed(() => !!editingUser.value && editingUser.value.id === store.user?.id)
+
+// 权限组只用来在每行标出数据权限状态；读不到就不显示标签，不影响账号管理本身
+const permissionGroups = ref(null)
+const scopeStatus = user => (permissionGroups.value ? userScopeStatus(user, permissionGroups.value) : '')
 
 async function reload() {
   loading.value = true
+  api.dataPermissionGroups().then(r => { permissionGroups.value = r.items || [] }).catch(() => { permissionGroups.value = null })
   try {
     const result = await api.users()
     users.value = result.items || []
@@ -80,6 +84,7 @@ function startCreate() {
 function startEdit(user) {
   creating.value = false
   editingId.value = user.id
+  editRole.value = user.role || 'user'
   const info = user.auth_info || {}
   Object.assign(editSimulation, {
     enabled: user.auth_type !== 'admin',
@@ -127,6 +132,7 @@ async function save() {
       username: form.username.trim(),
       password: form.password,
       display_name: form.display_name.trim() || form.username.trim(),
+      role: form.role,
       ...simulationBody(form.simulation),
     }
     await api.createUser(body)
@@ -148,9 +154,12 @@ async function saveEdit() {
     return
   }
   savingEdit.value = true
+  const roleChanged = !editingSelf.value && editRole.value !== editingUser.value?.role
   try {
+    // 先改角色：它会被后端拒绝（如改自己），失败时模拟身份也不动，避免只改了一半
+    if (roleChanged) await api.updateUserRole(editingId.value, editRole.value)
     await api.updateUserSimulation(editingId.value, simulationBody(editSimulation))
-    showToast('模拟身份已更新')
+    showToast(roleChanged ? '已保存，角色调整需对方重新登录后生效' : '模拟身份已更新')
     editingId.value = ''
     await reload()
   } catch (error) {
@@ -197,7 +206,7 @@ onMounted(reload)
         <div>
           <div class="eyebrow">权限</div>
           <h1>账号管理</h1>
-          <p>管理员可以在这里添加新的管理员账号</p>
+          <p>添加账号并设置角色；普通用户能看哪些业务数据在「数据权限」里配置</p>
         </div>
         <button class="btn-p" type="button" @click="startCreate">{{ creating ? '关闭表单' : '＋ 添加' }}</button>
       </header>
@@ -219,6 +228,12 @@ onMounted(reload)
             <span>密码</span>
             <input v-model="form.password" type="password" autocomplete="new-password" placeholder="至少 8 位" />
           </label>
+          <label class="field">
+            <span>角色 <em>{{ roleScopeHint(form.role) }}</em></span>
+            <select v-model="form.role">
+              <option v-for="option in ROLE_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
+            </select>
+          </label>
           <SimulationFields v-model="form.simulation" />
         </div>
         <div class="form-actions">
@@ -230,33 +245,46 @@ onMounted(reload)
 
       <form v-if="editingUser" class="panel user-editor" @submit.prevent="saveEdit">
         <div class="editor-head">
-          <div><span>编辑</span><h2>模拟身份 · {{ editingUser.username }}</h2></div>
-          <p>仅允许修改模拟身份，账号信息与来源不可修改。</p>
+          <div><span>编辑</span><h2>{{ editingUser.username }}</h2></div>
+          <p>可修改角色和模拟身份，账号信息与来源不可修改。</p>
         </div>
         <div class="form-grid">
+          <label class="field span-2">
+            <span>角色 <em>{{ editingSelf ? '不能修改自己的角色' : roleScopeHint(editRole) }}</em></span>
+            <select v-model="editRole" :disabled="editingSelf">
+              <option v-for="option in ROLE_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
+            </select>
+          </label>
           <SimulationFields v-model="editSimulation" />
         </div>
         <div class="form-actions">
           <button class="btn-p" type="submit" :disabled="savingEdit">{{ savingEdit ? '正在保存…' : '保存修改' }}</button>
           <button class="btn-g" type="button" @click="editingId = ''">取消</button>
+          <span v-if="!editingSelf && editRole !== editingUser.role">角色调整需对方重新登录后生效</span>
         </div>
       </form>
 
       <div v-if="loading" class="loading-state compact">正在读取账号…</div>
       <div v-else-if="!users.length" class="empty-state">
         <b>还没有账号</b>
-        <span>先添加一个业务用户，再把登录信息交给对应的人。</span>
+        <span>先添加一个普通用户，再把登录信息交给对应的人。</span>
       </div>
       <section v-else class="user-list">
         <article v-for="user in users" :key="user.id" class="panel user-row">
           <div class="user-avatar">{{ (user.display_name || user.username).slice(0, 1) }}</div>
           <div class="user-copy">
-            <strong>{{ user.display_name || user.username }}</strong>
+            <strong>{{ user.display_name || user.username }} <span class="role-chip" :class="user.role">{{ ROLE_LABEL[user.role] || user.role }}</span>
+              <router-link
+                v-if="scopeStatus(user) && user.is_active"
+                class="scope-chip" :class="scopeStatus(user)"
+                :to="{ name: 'admin-data-permissions', query: { tab: 'users', user: user.id } }"
+                :title="scopeStatus(user) === 'deny' ? '看不到业务数据，点击去加入权限组' : '查看 / 调整数据权限'"
+              >数据：{{ scopeModeLabel(scopeStatus(user)) }}</router-link></strong>
             <code>{{ user.username }}</code>
           </div>
           <span class="identity-chip">{{ identityLabel(user) }}</span>
           <span class="status-badge" :class="user.is_active ? 'active' : ''">{{ user.is_active ? '启用' : '停用' }}</span>
-          <span class="user-meta">{{ ROLE_LABEL[user.role] || user.role }} · {{ formatDate(user.created_at) }}</span>
+          <span class="user-meta">{{ formatDate(user.created_at) }}</span>
           <div class="row-actions">
             <button class="text-action" type="button" @click="startEdit(user)">编辑</button>
             <button class="text-action danger" type="button" :disabled="deletingId === user.id || !user.is_active" @click="removeUser(user)">
@@ -299,6 +327,14 @@ onMounted(reload)
 .user-copy { min-width: 0; }
 .user-copy strong { display: block; font-size: 14px; }
 .user-copy code { color: var(--ink-3); font-size: 12px; }
+.role-chip { background: #eef2f7; border-radius: 999px; color: #4a5a6e; font-size: 11px; font-weight: 600; margin-left: 6px; padding: 1px 7px; vertical-align: 1px; white-space: nowrap; }
+/* 管理员、数据源管理员不受数据权限约束，用强调色和普通用户区分开 */
+.role-chip.admin, .role-chip.data_source_admin { background: var(--accent-soft); color: var(--accent-dark); }
+.scope-chip { border-radius: 999px; font-size: 11px; font-weight: 600; margin-left: 4px; padding: 1px 7px; text-decoration: none; vertical-align: 1px; white-space: nowrap; background: #f2f4f7; color: var(--ink-2); }
+.scope-chip:hover { text-decoration: underline; }
+.scope-chip.all { background: #e7f4ee; color: var(--success); }
+.scope-chip.restricted { background: #fdf3e1; color: var(--warning); }
+.scope-chip.deny { background: #f8e5e5; color: var(--danger); }
 .identity-chip { color: var(--ink-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-meta { color: var(--ink-3); font-size: 12px; text-align: right; }
 .row-actions { display: flex; gap: 10px; justify-content: flex-end; }

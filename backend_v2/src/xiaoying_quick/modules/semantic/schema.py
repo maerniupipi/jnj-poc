@@ -61,6 +61,8 @@ class Model:
     joins: tuple[Join, ...] = ()
     measures: tuple[Measure, ...] = ()
     description: str = ""
+    # 公开数据：受限账号查不到范围维度时也放行（如只有全公司整体值的 LT）
+    public: bool = False
 
     def measure(self, measure_id: str) -> Measure | None:
         return next((item for item in self.measures if item.id == measure_id), None)
@@ -274,6 +276,7 @@ def _parse_model(item: Mapping[str, Any], errors: list[str]) -> Model:
         joins=tuple(joins),
         measures=tuple(measures),
         description=_text(item, "description"),
+        public=bool(item.get("public")),
     )
 
 

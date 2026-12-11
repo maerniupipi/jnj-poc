@@ -6,6 +6,7 @@ import sqlite3
 import pytest
 
 from xiaoying_quick.bootstrap import container
+from xiaoying_quick.modules.identity.contracts import Role
 from xiaoying_quick.infrastructure.llm.client import (
     AssistantTurn,
     ToolCallFragment,
@@ -80,7 +81,20 @@ class ReportModel:
         pass
 
 
+def _grant_all_data(client, seed_user, auth_headers, user) -> None:
+    """普通用户默认看不到业务数据（行级数据权限），这些用例要查数，先给一个「全部数据」权限组。"""
+
+    seed_user("perm-admin", role=Role.ADMIN)
+    response = client.post(
+        "/api/v2/admin/data-permissions/groups",
+        headers=auth_headers("perm-admin"),
+        json={"name": f"全部数据-{user.username}", "all_data": True, "member_ids": [user.id]},
+    )
+    assert response.status_code == 201, response.text
+
+
 @pytest.mark.parametrize("mode", ["normal", "insight"])
+
 def test_a_failed_report_edit_cannot_finish_as_if_it_were_saved(
     app,
     client,
@@ -155,7 +169,8 @@ def test_a_failed_report_edit_cannot_finish_as_if_it_were_saved(
         return [column[0] for column in cursor.description], cursor.fetchall(), False, 1
 
     monkeypatch.setattr(container, "_agent_query_fn", lambda *args: execute)
-    seed_user("repair-owner")
+    owner = seed_user("repair-owner")
+    _grant_all_data(client, seed_user, auth_headers, owner)
     headers = auth_headers("repair-owner")
     response = client.post(
         "/api/v2/chat",
@@ -210,7 +225,8 @@ def test_shared_loop_builds_revises_and_authorizes_report(
         return [column[0] for column in cursor.description], cursor.fetchmany(limit), False, 1
 
     monkeypatch.setattr(container, "_agent_query_fn", lambda *args: execute)
-    seed_user("report-owner")
+    owner = seed_user("report-owner")
+    _grant_all_data(client, seed_user, auth_headers, owner)
     headers = auth_headers("report-owner")
     first = client.post(
         "/api/v2/chat", headers=headers, json={"question": "生成DDI交互报告", "mode": mode}

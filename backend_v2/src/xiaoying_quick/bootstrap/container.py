@@ -93,6 +93,7 @@ from xiaoying_quick.modules.labs import CandidateSQL, LabRequest
 from xiaoying_quick.modules.labs.ports import LabPort
 from xiaoying_quick.modules.models import ModelConfigService
 from xiaoying_quick.modules.runs.service import RunService
+from xiaoying_quick.application.data_scope import resolve_scope, scope_prompt
 from xiaoying_quick.modules.semantic import prompt_catalog
 from xiaoying_quick.modules.semantic.service import SemanticLayerService
 from xiaoying_quick.shared.ids import new_id
@@ -445,6 +446,12 @@ def build_agent_service(
                 "\n注意：上文说 query_db 只回放 Bootcamp 证据、不能执行自写 SQL——"
                 "query_db(semantic=...) 例外，它由语义层编译后直连业务库执行。"
             )
+    # 行级数据范围：XLSX / gilead 入口查的是用户自己的文件或独立数据源，不套
+    data_scope = None if provider in ("xlsx", "gilead") else resolve_scope(database, principal)
+    if data_scope is not None:
+        mode_prompt += scope_prompt(data_scope, semantic_layer[0] if semantic_layer else None)
+        # 实验室在外部平台执行、结果已聚合，没法事后过滤；字段取值召回会列出别人范围内的值
+        blocked_tool_names = (*(blocked_tool_names or ()), *SCOPE_BLOCKED_TOOLS)
     primitives = build_primitive_tools(
         lab_ids=lab_ids,
         knowledge_root=knowledge_root,
@@ -618,6 +625,7 @@ def build_agent_service(
             "query_db": query_db,
             "semantic_layer": semantic_layer,
             "semantic_executor": semantic_executor,
+            "data_scope": data_scope,
             "local_source": local_source,
             "recall_settings": _recall_settings(database),
             "artifacts": artifacts,
@@ -697,6 +705,16 @@ class SemanticExecutor:
     execute: Callable[[str, int], tuple]
     dialect: str
     label: str
+
+
+SCOPE_BLOCKED_TOOLS = (
+    "ask_lab",
+    "generate_sql",
+    "agent_lab_sql",
+    "agent_bailian",
+    "bailian_recall",
+    "value_recall",
+)
 
 
 def _semantic_runtime(app: FastAPI, database: Session, provider: str | None, connection):

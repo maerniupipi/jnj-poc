@@ -8,6 +8,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from xiaoying_quick.application.data_scope import share_blockers
 from xiaoying_quick.api.dependencies import CurrentPrincipal, DbSession, RunServiceDep, get_settings
 from xiaoying_quick.application.workspace_assets import resolve_asset
 from xiaoying_quick.infrastructure.persistence.repositories.identity import SqlAlchemyUserRepository
@@ -296,12 +297,20 @@ def set_access(
     principal: CurrentPrincipal,
     database: DbSession,
 ) -> dict:
-    store.access(board_id, principal.user_id)
+    access = store.access(board_id, principal.user_id)
     users = SqlAlchemyUserRepository(database)
     for member in body.members:
         user = users.get_by_id(member.user_id)
         if user is None or not user.is_active:
             raise ValidationFailed("成员账号不存在或已停用，请刷新名单后重新选择")
+    blocked = share_blockers(database, access["owner_id"], [m.user_id for m in body.members])
+    if blocked:
+        names = "、".join(
+            (u.display_name or u.username) if (u := users.get_by_id(uid)) else uid for uid in blocked
+        )
+        raise ValidationFailed(
+            f"看板里是创建者数据范围内的数据，{names} 的数据范围与创建者不同，不能分享给这些账号"
+        )
     return with_owner(
         store.set_access(
             board_id, principal.user_id, [m.model_dump() for m in body.members], body.version

@@ -9,6 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from xiaoying_quick.application.data_scope import scope_summary
 from xiaoying_quick.modules.agent import AgentToolContext, ToolCallResult
 from xiaoying_quick.modules.semantic import (
     SemanticCompileError,
@@ -99,10 +100,18 @@ def prepare_semantic_query(
             payload={"semantic_error": {"kind": "no_executor"}},
         )
     layer, version = published
+    data_scope = _dependency(context, "data_scope")
     try:
         resolved = resolve_query(layer, arguments)
-        compiled = compile_query(layer, resolved, dialect=executor.dialect)
+        compiled = compile_query(layer, resolved, dialect=executor.dialect, scope=data_scope)
     except SemanticQueryError as exc:
+        if exc.kind == "forbidden":
+            # 权限拒绝不给兜底路：改走实验室或自写 SQL 就等于绕过范围
+            return ToolCallResult(
+                ok=False,
+                output=f"数据范围限制：{exc.message}。请如实告知用户，不要改用其他方式取数。",
+                payload={"semantic_error": exc.as_payload(), "data_scope": scope_summary(data_scope, layer)},
+            )
         return ToolCallResult(
             ok=False,
             output=_query_error_text(exc),
@@ -127,8 +136,9 @@ def prepare_semantic_query(
     labels = dict(compiled.labels)
     units = dict(compiled.units)
     windows = "；".join(f"{k}：{v}" for k, v in compiled.time_ranges.items())
+    scope_note = "" if data_scope is None else f"已按数据范围过滤（{scope_summary(data_scope, layer)['description']}）。"
     header = (
-        f"语义层 v{version} 编译并直连执行（{executor.label}）。"
+        f"语义层 v{version} 编译并直连执行（{executor.label}）。{scope_note}"
         f"指标：{'、'.join(labels.get(m, m) for m in compiled.metrics)}；"
         f"时间窗口：{windows or '不限'}。比率列为小数。\n"
     )
@@ -141,7 +151,8 @@ def prepare_semantic_query(
             "labels": labels,
             "units": units,
             "time_ranges": dict(compiled.time_ranges),
-        }
+        },
+        "data_scope": scope_summary(data_scope, layer),
     }
     return PreparedSemanticQuery(
         sql=compiled.sql,

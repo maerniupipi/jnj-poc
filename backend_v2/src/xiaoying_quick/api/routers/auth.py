@@ -52,6 +52,8 @@ class UserCreateRequest(BaseModel):
     username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=8, max_length=1024)
     display_name: str | None = Field(default=None, max_length=128)
+    # 默认仍建管理员，保持既有行为；普通用户受行级数据权限约束
+    role: Role = Role.ADMIN
     auth_type: AuthType = AuthType.ADMIN
     auth_info: dict[str, Any] | None = None
 
@@ -151,7 +153,7 @@ def create_user(
         username=body.username,
         password=body.password,
         display_name=body.display_name,
-        role=Role.ADMIN,
+        role=body.role,
         auth_type=body.auth_type,
         auth_info=body.auth_info,
     )
@@ -172,6 +174,20 @@ def update_user_simulation(
         auth_info=body.auth_info,
     )
     return _user_response(user)
+
+
+class RoleRequest(BaseModel):
+    role: Role
+
+
+@router.put("/users/{user_id}/role", response_model=UserResponse)
+def update_user_role(
+    user_id: str,
+    body: RoleRequest,
+    service: IdentityServiceDep,
+    admin: AdminPrincipal,
+) -> UserResponse:
+    return _user_response(service.update_role(actor=admin, user_id=user_id, role=body.role))
 
 
 @router.delete("/users/{user_id}", response_model=UserResponse)
