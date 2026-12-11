@@ -155,6 +155,12 @@ def rewrite_sql_with_scope(
         raise ScopeDenied(f"SQL 无法解析，不能按数据范围执行：{exc}") from exc
     cte_names = {cte.alias_or_name.casefold() for cte in tree.find_all(exp.CTE)}
     by_table = {model.table.casefold(): model for model in layer.models}
+    # 下面按名字跳过 CTE 引用；CTE 若与事实表同名，CTE 里面的真表也会被当成 CTE 跳过而漏掉条件
+    shadowing = sorted(cte_names & set(by_table))
+    if shadowing:
+        raise ScopeDenied(
+            f"SQL 里 WITH 定义的名字「{'、'.join(shadowing)}」与业务表同名，无法按数据范围执行，请换一个名字"
+        )
     for table in list(tree.find_all(exp.Table)):
         name = table.name
         if not name or name.casefold() in cte_names:

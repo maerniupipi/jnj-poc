@@ -217,3 +217,9 @@ def test_same_dimension_rules_in_one_grant_are_ored() -> None:
     narrow = _scope([("org", "in", ["10201"]), ("org", "prefix", ["1010"]), ("region", "in", ["东"])])
     # 再叠加一个不同维度（大区=东）就是交集：10101、10102
     assert _run({"metrics": ["act"], "time": YTD}, narrow) == [{"act": 350}]
+
+
+def test_rewrite_refuses_cte_named_like_a_fact_table() -> None:
+    # CTE 和事实表同名时，里面的真表会被误认成 CTE 而漏掉范围条件，只能整条拒绝
+    with pytest.raises(ScopeDenied, match="同名"):
+        _rewrite_run("WITH sales AS (SELECT * FROM sales) SELECT SUM(amt) FROM sales", ORG_10101)

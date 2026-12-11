@@ -15,12 +15,15 @@ from sqlglot import exp
 from sqlglot.errors import ParseError
 
 from xiaoying_quick.modules.agent import AgentToolContext, ToolCallResult
+from xiaoying_quick.application.data_scope import scope_summary
 from xiaoying_quick.modules.semantic import (
+    ScopeDenied,
     SemanticCompileError,
     SemanticQueryError,
     TimeSpecError,
     compile_query,
     resolve_query,
+    rewrite_sql_with_scope,
 )
 
 from .semantic_exec import SEMANTIC_PARAMETER, PreparedSemanticQuery
@@ -213,6 +216,8 @@ def prepare_composed_query(
         )
     layer, version = published
     dialect = executor.dialect
+    # 行级数据范围：子问题编译时注入，手写结果集和外层 sql 走改写；None = 不受限
+    data_scope = _dependency(context, "data_scope")
     outer_sql = ""
     if isinstance(arguments, Mapping):
         outer_sql = str(arguments.get("sql") or "").strip().rstrip(";").strip()
@@ -226,8 +231,17 @@ def prepare_composed_query(
             payload={"semantic_error": {"kind": "compose"}, "semantic": {"version": version}},
         )
     try:
-        result_sets, inner_ctes, info = _result_sets(layer, arguments, dialect, executor)
+        result_sets, inner_ctes, info = _result_sets(layer, arguments, dialect, executor, data_scope)
+        # 外层只能引用结果集，这里主要拦住「WITH 业务表名 AS (...)」这种借 CTE 名夹带真表的写法
+        outer_sql = rewrite_sql_with_scope(outer_sql, layer, data_scope, dialect=dialect)
         final_sql = _final_sql(outer_sql, result_sets, inner_ctes, dialect)
+    except ScopeDenied as exc:
+        # 与单条语义查询一致：权限拒绝不给兜底路，改走别的取数方式就等于绕过范围
+        return ToolCallResult(
+            ok=False,
+            output=f"数据范围限制：{exc.message}。请如实告知用户，不要改用其他方式取数。",
+            payload={"semantic_error": exc.as_payload(), "data_scope": scope_summary(data_scope, layer)},
+        )
     except _ComposeError as exc:
         return ToolCallResult(
             ok=False,
@@ -238,9 +252,10 @@ def prepare_composed_query(
             },
         )
     described = "；".join(f"{rs.name}({', '.join(rs.columns)})" for rs in result_sets)
+    scope_note = "" if data_scope is None else f"已按数据范围过滤（{scope_summary(data_scope, layer)['description']}）。"
     header = (
         f"语义层 v{version} 拼接查询：{len(result_sets)} 个子查询各自编译并验证后拼成一条 SQL，"
-        f"直连执行（{executor.label}）。结果集：{described}。比率列为小数。\n"
+        f"直连执行（{executor.label}）。{scope_note}结果集：{described}。比率列为小数。\n"
     )
     payload = {
         "semantic": {
@@ -257,7 +272,8 @@ def prepare_composed_query(
                 ],
                 "sql": outer_sql,
             },
-        }
+        },
+        "data_scope": scope_summary(data_scope, layer),
     }
     return PreparedSemanticQuery(
         sql=final_sql,
@@ -270,7 +286,7 @@ def prepare_composed_query(
 
 
 def _result_sets(
-    layer, arguments: Mapping[str, Any], dialect: str, executor
+    layer, arguments: Mapping[str, Any], dialect: str, executor, scope=None
 ) -> tuple[list[_ResultSet], list[str], dict[str, Any]]:
     result_sets: list[_ResultSet] = []
     inner_ctes: list[str] = []
@@ -291,7 +307,9 @@ def _result_sets(
     for number, part in enumerate(_items(arguments.get("parts")), start=1):
         name = _part_name(part.get("name"), f"p{number}", result_sets)
         try:
-            compiled = compile_query(layer, resolve_query(layer, part), dialect=dialect)
+            compiled = compile_query(layer, resolve_query(layer, part), dialect=dialect, scope=scope)
+        except ScopeDenied:
+            raise
         except SemanticQueryError as exc:
             raise _ComposeError(_part_error_text(name, exc), part=name) from exc
         except (TimeSpecError, SemanticCompileError) as exc:
@@ -307,6 +325,7 @@ def _result_sets(
         sql = str(part.get("sql") or "").strip().rstrip(";").strip()
         if not sql:
             raise _ComposeError(f"结果集 {name} 缺少 sql", part=name)
+        sql = rewrite_sql_with_scope(sql, layer, scope, dialect=dialect)
         define(name, _statement(sql, dialect, f"结果集 {name}"))
 
     for spec in _items(arguments.get("templates")):
