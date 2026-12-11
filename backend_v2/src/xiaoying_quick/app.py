@@ -28,6 +28,7 @@ from xiaoying_quick.api.routers import (
     branding,
     chat,
     chatbots,
+    data_permissions,
     data_sources,
     eval_workbook,
     exports,
@@ -304,6 +305,7 @@ def create_app(
             request.state.audit_error_code = exc.code
         return response
 
+    _register_scope_provider(runtime_session_factory)
     app.include_router(system.router)
     app.include_router(system.provision_router)
     app.include_router(auth.router)
@@ -318,6 +320,7 @@ def create_app(
     app.include_router(eval_workbook.router)
     app.include_router(admin_eval_batches.router)
     app.include_router(data_sources.router)
+    app.include_router(data_permissions.router)
     app.include_router(model_configs.router)
     app.include_router(lab_connection.router)
     app.include_router(agent_configs.router)
@@ -457,6 +460,23 @@ def _seed_env_model(
             timeout_seconds=min(float(settings.model_timeout_seconds), 300.0),
             activate=True,
         )
+
+
+def _register_scope_provider(session_factory: SessionFactory) -> None:
+    """让 access_stamp 能拿到当前用户的数据范围指纹（范围变化后历史结果不能直接复用）。"""
+
+    from xiaoying_quick.application.analysis_access import register_scope_provider
+    from xiaoying_quick.application.data_scope import resolve_scope, scope_fingerprint
+
+    def provider(principal) -> str:
+        try:
+            with session_scope(session_factory) as session:
+                return scope_fingerprint(resolve_scope(session, principal))
+        except Exception:  # noqa: BLE001 — 表还没迁移等情况下不能挡住正常访问
+            _LOGGER.warning("data scope fingerprint unavailable", exc_info=True)
+            return ""
+
+    register_scope_provider(provider)
 
 
 def _seed_semantic_layer(session_factory: SessionFactory, knowledge_root: Path) -> None:

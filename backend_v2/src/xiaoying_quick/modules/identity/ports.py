@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Protocol
 
-from xiaoying_quick.modules.identity.contracts import AuthType, UserRecord
+from xiaoying_quick.modules.identity.contracts import AuthType, Role, UserRecord
 
 
 class UserRepository(Protocol):
@@ -27,6 +27,8 @@ class UserRepository(Protocol):
         *,
         updated_at: datetime,
     ) -> UserRecord | None: ...
+
+    def update_role(self, user_id: str, role: Role, *, updated_at: datetime) -> UserRecord | None: ...
 
     def deactivate(self, user_id: str, *, updated_at: datetime) -> UserRecord | None: ...
 

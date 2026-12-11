@@ -97,7 +97,18 @@ export const api = {
   users: () => request('GET', '/api/v2/auth/users'),
   createUser: (body) => request('POST', '/api/v2/auth/users', body),
   updateUserSimulation: (id, body) => request('PUT', `/api/v2/auth/users/${encodeURIComponent(id)}/simulation`, body),
+  // 角色写在登录令牌里，被改的用户重新登录后才生效；后端拒绝改自己的角色（422）
+  updateUserRole: (id, role) => request('PUT', `/api/v2/auth/users/${encodeURIComponent(id)}/role`, { role }),
   deleteUser: (id) => request('DELETE', `/api/v2/auth/users/${encodeURIComponent(id)}`),
+
+  // 行级数据权限：权限组 + 成员，仅管理员
+  dataPermissionGroups: () => request('GET', '/api/v2/admin/data-permissions/groups'),
+  createDataPermissionGroup: (body) => request('POST', '/api/v2/admin/data-permissions/groups', body),
+  updateDataPermissionGroup: (id, body) => request('PUT', `/api/v2/admin/data-permissions/groups/${encodeURIComponent(id)}`, body),
+  deleteDataPermissionGroup: (id) => request('DELETE', `/api/v2/admin/data-permissions/groups/${encodeURIComponent(id)}`),
+  userDataScope: (userId) => request('GET', `/api/v2/admin/data-permissions/users/${encodeURIComponent(userId)}/scope`),
+  dataPermissionDimensions: () => request('GET', '/api/v2/admin/data-permissions/dimensions'),
+  dataPermissionOptions: (dimension = 'org') => request('GET', query('/api/v2/admin/data-permissions/options', { dimension })),
 
   branding: () => request('GET', '/api/v2/branding', undefined, { auth: false }),
   updateBranding: (body) => request('PUT', '/api/v2/admin/branding', body),

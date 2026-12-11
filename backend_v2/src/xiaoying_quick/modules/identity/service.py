@@ -146,6 +146,27 @@ class IdentityService:
             )
         return updated
 
+    def update_role(self, *, actor: AuthenticatedPrincipal, user_id: str, role: Role) -> UserRecord:
+        """改角色。不允许改自己：管理员把自己降级后就没人能再改回来。
+
+        角色写在登录令牌里，用户重新登录后才生效。
+        """
+
+        self._require_admin(actor)
+        if actor.user_id == user_id:
+            raise ValidationFailed("不能修改自己的角色")
+        updated = self._repository.update_role(user_id, role, updated_at=self._clock.now())
+        if updated is None:
+            raise NotFound("user not found")
+        if self._audit is not None:
+            self._audit.record(
+                actor_id=actor.user_id,
+                action="identity.role_updated",
+                resource_id=user_id,
+                metadata={"role": role.value},
+            )
+        return updated
+
     def deactivate_user(self, *, actor: AuthenticatedPrincipal, user_id: str) -> UserRecord:
         self._require_admin(actor)
         updated = self._repository.deactivate(user_id, updated_at=self._clock.now())

@@ -13,6 +13,7 @@ import AgentsView from './views/AgentsView.vue'
 import SkillPacksView from './views/SkillPacksView.vue'
 import BrandingView from './views/BrandingView.vue'
 import UsersView from './views/UsersView.vue'
+import DataPermissionView from './views/DataPermissionView.vue'
 import UsageView from './views/UsageView.vue'
 import AuditView from './views/AuditView.vue'
 import OpsBoardView from './views/OpsBoardView.vue'
@@ -51,6 +52,7 @@ export const router = createRouter({
     { path: '/skill-packs', name: 'skill-packs', component: SkillPacksView, meta: { requiresAuth: true, roles: ['admin'] } },
     { path: '/branding', name: 'branding', component: BrandingView, meta: { requiresAuth: true, roles: ['admin'] } },
     { path: '/users', name: 'users', component: UsersView, meta: { requiresAuth: true, roles: ['admin'] } },
+    { path: '/admin/data-permissions', name: 'admin-data-permissions', component: DataPermissionView, meta: { requiresAuth: true, roles: ['admin'] } },
     { path: '/usage', name: 'usage', component: UsageView, meta: { requiresAuth: true, roles: ['admin'] } },
     { path: '/audit', name: 'audit', component: AuditView, meta: { requiresAuth: true, roles: ['admin'] } },
     { path: '/ops', name: 'ops', component: OpsBoardView, meta: { requiresAuth: true, roles: ['admin'] } },

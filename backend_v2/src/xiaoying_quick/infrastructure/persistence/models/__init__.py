@@ -13,6 +13,10 @@ from xiaoying_quick.infrastructure.persistence.models.chat import (
     ClarificationCaseModel,
     SessionDomainPatchModel,
 )
+from xiaoying_quick.infrastructure.persistence.models.data_permission import (
+    DataPermissionGroupModel,
+    DataPermissionMemberModel,
+)
 from xiaoying_quick.infrastructure.persistence.models.data_sources import (
     AuditEventModel,
     DataSourceModel,
@@ -45,6 +49,8 @@ from xiaoying_quick.infrastructure.persistence.models.usage import UsageEventMod
 __all__ = [
     "AgentConfigModel",
     "AuditEventModel",
+    "DataPermissionGroupModel",
+    "DataPermissionMemberModel",
     "DataSourceModel",
     "DataSourceRevisionModel",
     "DatasetEvidenceModel",

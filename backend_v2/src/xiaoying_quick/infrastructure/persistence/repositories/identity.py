@@ -77,6 +77,15 @@ class SqlAlchemyUserRepository:
         self._session.flush()
         return self._to_record(model)
 
+    def update_role(self, user_id: str, role: Role, *, updated_at: datetime) -> UserRecord | None:
+        model = self._session.get(IdentityUserModel, user_id)
+        if model is None:
+            return None
+        model.role = role.value
+        model.updated_at = updated_at
+        self._session.flush()
+        return self._to_record(model)
+
     def deactivate(self, user_id: str, *, updated_at: datetime) -> UserRecord | None:
         model = self._session.get(IdentityUserModel, user_id)
         if model is None:

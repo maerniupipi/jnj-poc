@@ -727,6 +727,7 @@ onBeforeUnmount(() => {
                 <span :class="['sl-type', item.type]">{{ TYPE_LABELS[item.type] || item.type }}</span>
                 <span v-if="item.hidden" class="sl-type hidden">中间量</span>
               </span>
+              <span v-else-if="tab === 'models' && item.public" class="sl-item-tags"><span class="sl-type public" title="受限账号也能查">公开</span></span>
             </button>
             <p v-if="!filtered.length && !loading" class="muted sl-empty-line">{{ search || typeFilter ? '没有匹配项' : '暂无' + tabMeta.label }}</p>
           </div>
@@ -743,6 +744,7 @@ onBeforeUnmount(() => {
                 <small class="mono">{{ current.id }}</small>
                 <span v-if="tab === 'metrics'" :class="['sl-type', current.type]">{{ TYPE_LABELS[current.type] || current.type }}</span>
                 <span v-if="current.hidden" class="sl-type hidden">中间量</span>
+                <span v-if="tab === 'models' && current.public" class="sl-type public">公开</span>
               </div>
               <div class="sl-form-actions">
                 <button v-if="tab === 'metrics' && !current.hidden" class="btn-g" type="button" :disabled="trialBusy || currentIssues.length > 0" :title="currentIssues.length ? '先解决上面的问题再试算' : '跳到试算并立即运行；有未保存修改时用编辑中的内容'" @click="trialThis(current)">试算这个指标</button>
@@ -896,8 +898,9 @@ onBeforeUnmount(() => {
               <button class="btn-text sl-add" type="button" @click="pushRow(current, 'measures', { id: '', agg: 'sum', expr: '' })">＋ 添加度量</button>
             </fieldset>
             <details :key="formKey" class="sl-advanced" :open="isNewItem">
-              <summary>高级设置 <small>id，一般不用改</small></summary>
+              <summary>高级设置 <small>id、公开数据，一般不用改</small></summary>
               <label class="field sl-narrow"><span>id <em>改名会同步更新所有引用</em></span><input :value="current.id" class="mono" @change="renameCurrent" /></label>
+              <label class="sl-check"><input type="checkbox" :checked="!!current.public" @change="setFlag(current, 'public', $event.target.checked)" /><span>公开数据<small>受限账号查不到组织维度时也放行（如只有全公司整体值的 LT）</small></span></label>
             </details>
           </form>
         </section>
@@ -1029,6 +1032,8 @@ onBeforeUnmount(() => {
 .sl-item-tags{display:flex;gap:4px;flex:none}.sl-item-tags small{font-size:11px;color:var(--ink-3)}
 .sl-type{font-size:11px;padding:0 7px;border-radius:999px;background:#eef2f7;color:#4a5a6e;white-space:nowrap;line-height:18px}
 .sl-type.derived{background:#eef4ff;color:#3559a8}.sl-type.template{background:#f5efff;color:#6a43b0}.sl-type.hidden{background:#f2f4f7;color:var(--ink-3)}
+/* 公开数据：对受限账号放行的模型 */
+.sl-type.public{background:#e7f4ee;color:var(--success)}
 
 .sl-content{background:var(--surface,#fff);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-width:0;min-height:300px}
 .sl-form{display:grid;gap:14px}

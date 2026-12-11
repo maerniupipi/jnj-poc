@@ -21,6 +21,7 @@ from sqlglot import exp
 
 from .query import ResolvedFilter, ResolvedQuery
 from .schema import Dimension, Measure, Metric, Model, SemanticLayer
+from .scope import ScopeDenied, SemanticScope, scope_condition
 from .timewin import TimeRange, TimeSpec, TimeSpecError, resolve_time
 
 CANONICAL_DIALECT = "mysql"
@@ -56,7 +57,11 @@ class _Subquery:
 
 
 def compile_query(
-    layer: SemanticLayer, query: ResolvedQuery, *, dialect: str | None = None
+    layer: SemanticLayer,
+    query: ResolvedQuery,
+    *,
+    dialect: str | None = None,
+    scope: SemanticScope | None = None,
 ) -> CompiledQuery:
     target = (dialect or layer.dialect or CANONICAL_DIALECT).lower()
     leaves: dict[str, Metric] = {}
@@ -74,11 +79,11 @@ def compile_query(
     for leaf in leaves.values():
         if leaf.type == "simple":
             groups.setdefault((leaf.model or "", leaf.time_scope), []).append(leaf)
-    for (model_id, scope), metrics in groups.items():
+    for (model_id, time_scope), metrics in groups.items():
         model = _model(layer, model_id)
-        time_range = _range(layer, model, scope, time_spec, ranges)
+        time_range = _range(layer, model, time_scope, time_spec, ranges)
         alias = f"q{len(subqueries)}"
-        sql = _simple_subquery(layer, model, metrics, query, time_range)
+        sql = _simple_subquery(layer, model, metrics, query, time_range, scope)
         subqueries.append(_Subquery(alias=alias, sql=sql, metrics=[m.id for m in metrics]))
         for metric in metrics:
             leaf_alias[metric.id] = alias
@@ -88,7 +93,7 @@ def compile_query(
         model = _model(layer, leaf.model or "")
         time_range = _range(layer, model, "window", time_spec, ranges)
         alias = f"q{len(subqueries)}"
-        sql = _template_subquery(layer, model, leaf, query, time_range)
+        sql = _template_subquery(layer, model, leaf, query, time_range, scope)
         subqueries.append(_Subquery(alias=alias, sql=sql, metrics=[leaf.id]))
         leaf_alias[leaf.id] = alias
 
@@ -284,12 +289,25 @@ def _output_dimension_expr(
     return f"CASE {expr} {branches} ELSE {expr} END"
 
 
+def _scope_sql(
+    layer: SemanticLayer, model: Model, data_scope: SemanticScope | None, scope: "_Scope"
+) -> str | None:
+    def expr_of(dimension_id: str) -> str | None:
+        dimension = layer.dimension(dimension_id)
+        if dimension is None or model.id not in dimension.bindings:
+            return None
+        return _dimension_expr(layer, model, dimension_id, scope)
+
+    return scope_condition(layer, model, data_scope, expr_of, _literal)
+
+
 def _simple_subquery(
     layer: SemanticLayer,
     model: Model,
     metrics: Sequence[Metric],
     query: ResolvedQuery,
     time_range: TimeRange | None,
+    data_scope: SemanticScope | None = None,
 ) -> str:
     scope = _Scope(model)
     dims = [(d, _output_dimension_expr(layer, model, d, scope)) for d in query.dimensions]
@@ -301,6 +319,9 @@ def _simple_subquery(
         columns.append(f"{_aggregate(measure, scope, model)} AS {_ident(metric.id)}")
     conditions = [c for c in (_time_condition(model, time_range, scope),) if c]
     conditions += [_filter_sql(layer, model, f, scope) for f in query.filters]
+    scope_sql = _scope_sql(layer, model, data_scope, scope)
+    if scope_sql:
+        conditions.append(scope_sql)
     measures = [model.measure(m.measure or "") for m in metrics]
     if measures and all(m is not None and m.filter for m in measures):
         # 度量全带过滤时把条件提到 WHERE：否则按维度分组会冒出全空的组（如 VBP 实际按标的出现 Non-VBP 空行）
@@ -324,10 +345,17 @@ def _template_subquery(
     metric: Metric,
     query: ResolvedQuery,
     time_range: TimeRange | None,
+    data_scope: SemanticScope | None = None,
 ) -> str:
     scope = _Scope(model)
     dims = [(d, _output_dimension_expr(layer, model, d, scope)) for d in query.dimensions]
     filters = [_filter_sql(layer, model, f, scope) for f in query.filters]
+    scope_sql = _scope_sql(layer, model, data_scope, scope)
+    if scope_sql:
+        if "{{filters}}" not in re.sub(r"\s+", "", metric.sql or ""):
+            # 模板不接过滤占位符就没法套范围，宁可拒绝也不能放出全量
+            raise ScopeDenied(f"模板指标「{metric.label}」没有 {{{{filters}}}} 占位符，无法按数据范围过滤")
+        filters.append(scope_sql)
     slots: dict[str, str] = {
         "t": "t",
         "filters": "".join(f" AND ({c})" for c in filters),

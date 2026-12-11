@@ -19,6 +19,7 @@ const adminLinks = computed(() => {
     links.push({ to: '/admin/eval-batches', name: 'admin-eval-batches', icon: 'eval', label: '问答跑批测评' })
     links.push({ to: '/branding', name: 'branding', icon: 'brand', label: '品牌配置' })
     links.push({ to: '/users', name: 'users', icon: 'users', label: '账号管理' })
+    links.push({ to: '/admin/data-permissions', name: 'admin-data-permissions', icon: 'admin', label: '数据权限' })
   }
   if (['admin', 'knowledge_reviewer'].includes(store.user?.role)) {
     links.push({ to: '/admin/knowledge', name: 'admin-knowledge', icon: 'knowledge', label: '知识库' })
@@ -40,7 +41,7 @@ const adminLinks = computed(() => {
 })
 
 const groups = computed(() => [
-  { title: '业务管理', items: ['chatbots', 'users', 'branding'] },
+  { title: '业务管理', items: ['chatbots', 'users', 'admin-data-permissions', 'branding'] },
   { title: '运行管理', items: ['admin-history', 'admin-trajectory', 'admin-eval-batches', 'audit', 'ops', 'usage'] },
   { title: '知识与数据', items: ['admin-knowledge', 'admin-semantic', 'review', 'data-sources'] },
   { title: '问数配置', items: ['agents', 'tools', 'lab-connection', 'skill-packs', 'models'] },
