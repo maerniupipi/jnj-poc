@@ -79,6 +79,7 @@ class PreparedSemanticQuery:
     dialect: str
     payload: dict[str, Any]
     header: str
+    error_hint: str = ""
 
 
 def prepare_semantic_query(

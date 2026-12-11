@@ -14,7 +14,7 @@
   "models": [
     {
       "id": "ims_actual",
-      "label": "IMS 月度实际",
+      "label": "IMS 实际销售额",
       "table": "ads_ims_surgery_summary",
       "description": "月 × 经销商 × 医院 × 产品 × 组织；已补齐当期为空、去年同期有量的组合，直接 SUM(ly_amount) 即得同比基数",
       "time": {
@@ -26,6 +26,11 @@
           "id": "product",
           "table": "dim_product",
           "on": "{product}.product_code = {t}.product_code"
+        },
+        {
+          "id": "hospital",
+          "table": "dim_hospital",
+          "on": "{hospital}.customer_code = {t}.customer_code"
         }
       ],
       "measures": [
@@ -90,18 +95,31 @@
           "agg": "sum",
           "expr": "{t}.quantity_ea",
           "filter": "{t}.product_code IN ('1961', '2081', '1962', '1963', '2082', '2083')"
+        },
+        {
+          "id": "snow_adv_amount",
+          "agg": "sum",
+          "expr": "{t}.amount",
+          "filter": "{t}.product_code IN ('1962', '1963', '2082', '2083')"
         }
       ]
     },
     {
       "id": "ims_bp",
-      "label": "IMS 计划（BP）",
+      "label": "IMS 计划销售额",
       "table": "ads_ims_bp_current_territory",
       "description": "BP 只划分到月份 × BU（挂在单个产品编码上便于汇总），按医院、SKU 看 BP 没有业务意义；customer_code 只用于判断医院今年有没有 BP",
       "time": {
         "expr": "{t}.year_month",
         "grain": "month"
       },
+      "joins": [
+        {
+          "id": "hospital",
+          "table": "dim_hospital",
+          "on": "{hospital}.customer_code = {t}.customer_code"
+        }
+      ],
       "measures": [
         {
           "id": "bp_amount",
@@ -118,7 +136,7 @@
     },
     {
       "id": "nts",
-      "label": "NTS 月度（实际 / 计划 / LT）",
+      "label": "NTS 实际销售额",
       "table": "ads_nts_gts_bp_surgery_monthly",
       "description": "月 × BU × BP类型 × 产品；实际只记在 FBP 行，LT 行 nts_amt 恒为 0；没有医院维度",
       "time": {
@@ -167,7 +185,7 @@
     },
     {
       "id": "vbp_bp",
-      "label": "VBP 计划补录",
+      "label": "VBP 计划销售额",
       "table": "surgery_warroom_vbp_bp_surgery",
       "description": "Dynamics 补录宽表，年月是两个字符串列、金额是字符串，须 CAST",
       "time": {
@@ -185,7 +203,7 @@
     },
     {
       "id": "lt_ims",
-      "label": "IMS LT 补录",
+      "label": "IMS 最新预测",
       "table": "surgery_warroom_latestthinking",
       "description": "LT 只有 Surgery 整体的月度值，不能按 BU、产品、医院拆",
       "time": {
@@ -203,7 +221,7 @@
     },
     {
       "id": "daily",
-      "label": "IMS 日表",
+      "label": "预计销售额",
       "table": "ims_sales_bu_region_daily",
       "description": "只有 BU × 核心/广域，没有医院和产品；日历未维护节假日",
       "time": {
@@ -220,7 +238,7 @@
     },
     {
       "id": "ncs_target",
-      "label": "NCS 目标医院",
+      "label": "NCS 目标医院数",
       "table": "cfg_customer_ncs_tag",
       "description": "目标医院清单，按 slt_bu 区分；没有时间列",
       "measures": [
@@ -233,7 +251,7 @@
     },
     {
       "id": "sfe_events",
-      "label": "SFE 活动事件",
+      "label": "NCS 覆盖医院数",
       "table": "sfe_event_detail_surgery",
       "description": "hco_code 与 NCS 目标医院、IMS 的 customer_code 同一编码；event_date 是 'YYYY-MM-DD HH:MM:SS' 字符串",
       "time": {
@@ -264,10 +282,63 @@
     },
     {
       "id": "vbp_contract",
-      "label": "VBP 签约与销量",
+      "label": "签约完成率",
       "table": "vbp_contract_act_bp_surgery",
       "description": "每家医院 × 产品每月一行，contract_qty 逐月重复，累计销量看 vbp_qty_addup；只取每家医院 × 产品的最新月",
       "measures": []
+    },
+    {
+      "id": "calendar",
+      "label": "通用日期维度",
+      "table": "vw_comm_dim_comm_calendar",
+      "description": "日期维度表，覆盖 2023-01-01 ~ 2027-12-31；工作日进度用 is_weekend='False'，节假日未维护。预计销售额模板的工作日分母取自此表",
+      "time": {
+        "expr": "{t}.date",
+        "grain": "day"
+      },
+      "measures": [
+        {
+          "id": "workdays",
+          "agg": "sum",
+          "expr": "CASE WHEN {t}.is_weekend = 'False' THEN 1 ELSE 0 END"
+        }
+      ]
+    },
+    {
+      "id": "vbp_execution",
+      "label": "VBP 各省执行期",
+      "table": "ads_vbp_execution_date",
+      "description": "VBP 标的 × 省 的执行期与上一年全年 BP、各省 BP 排名；粒度为标的 × 省，无月度时间列。Cycle Month 现按签约表 estimated_execution_date 计算，此表提供各省执行期与上年 BP 参考",
+      "measures": [
+        {
+          "id": "prior_year_bp",
+          "agg": "sum",
+          "expr": "{t}.ims_bp"
+        },
+        {
+          "id": "province_rank",
+          "agg": "max",
+          "expr": "{t}.rank_by_ims_bp"
+        }
+      ]
+    },
+    {
+      "id": "kpi_bp",
+      "label": "渗透率 BP 目标",
+      "table": "surgery_sales_kpi_bp_template",
+      "description": "Dynamics 补录宽表，按产品组的 KPI 目标值（如 Penetration）；金额列是字符串须 CAST；库内仅 2026 年少量记录。用于渗透率对 BP 目标的达成（现有 30 KPI 的渗透率为实际值，不含此目标）",
+      "time": {
+        "expr": "CONCAT({t}.jjmc_year_idname, '-', LPAD({t}.jjmc_month_idname, 2, '0'))",
+        "grain": "month"
+      },
+      "measures": [
+        {
+          "id": "penetration_bp",
+          "agg": "sum",
+          "expr": "CAST({t}.jjmc_target_value AS DECIMAL(20, 4))",
+          "filter": "{t}.jjmc_kpi_name_idname = 'Penetration'"
+        }
+      ]
     }
   ],
   "dimensions": [
@@ -296,6 +367,14 @@
             "伤口闭合",
             "Suture",
             "EU"
+          ]
+        },
+        {
+          "value": "ENDO",
+          "label": "内镜",
+          "aliases": [
+            "Endo",
+            "ENDO"
           ]
         }
       ],
@@ -327,6 +406,9 @@
         },
         "vbp_contract": {
           "expr": "{t}.bu"
+        },
+        "kpi_bp": {
+          "expr": "{t}.jjmc_bu"
         }
       }
     },
@@ -530,6 +612,9 @@
         "ims_actual": {
           "expr": "{t}.customer_code"
         },
+        "ims_bp": {
+          "expr": "{t}.customer_code"
+        },
         "vbp_contract": {
           "expr": "{t}.customer_code"
         },
@@ -668,6 +753,9 @@
         },
         "vbp_contract": {
           "expr": "{t}.vbp_batch"
+        },
+        "vbp_execution": {
+          "expr": "{t}.vbp_batch"
         }
       }
     },
@@ -710,6 +798,12 @@
           "value_map": {
             "Broad": "BM"
           }
+        },
+        "ims_actual": {
+          "expr": "{hospital}.region_name",
+          "value_map": {
+            "Broad": "BM"
+          }
         }
       }
     },
@@ -734,6 +828,9 @@
       "bindings": {
         "vbp_contract": {
           "expr": "{t}.segment"
+        },
+        "ims_actual": {
+          "expr": "{hospital}.level1"
         }
       }
     },
@@ -743,7 +840,7 @@
       "aliases": [
         "省"
       ],
-      "description": "只有 VBP 签约表有省份；IMS 事实表没有省份和城市",
+      "description": "IMS 经 dim_hospital 关联取得省份/分级/核心广域；VBP 签约/执行期/补录表自带省份。IMS 事实表本身无省份列",
       "values": [
         {
           "value": "Guangdong",
@@ -780,11 +877,44 @@
         {
           "value": "Liaoning",
           "label": "辽宁"
+        },
+        {
+          "value": "Shanghai",
+          "label": "上海"
+        },
+        {
+          "value": "Sichuan",
+          "label": "四川"
         }
       ],
       "bindings": {
         "vbp_contract": {
           "expr": "{t}.province_name"
+        },
+        "vbp_execution": {
+          "expr": "{t}.province_en"
+        },
+        "ims_actual": {
+          "expr": "{hospital}.province_en"
+        },
+        "ims_bp": {
+          "expr": "{hospital}.province_en"
+        },
+        "vbp_bp": {
+          "expr": "{t}.jjmc_province",
+          "value_map": {
+            "Shanghai": "上海",
+            "Beijing": "北京",
+            "Sichuan": "四川",
+            "Tianjin": "天津",
+            "Anhui": "安徽",
+            "Shandong": "山东",
+            "Guangdong": "广东",
+            "Jiangsu": "江苏",
+            "Zhejiang": "浙江",
+            "Hunan": "湖南",
+            "Liaoning": "辽宁"
+          }
         }
       }
     },
@@ -1204,7 +1334,9 @@
         "bu",
         "product_line",
         "vbp_flag",
-        "vbp_batch"
+        "vbp_batch",
+        "segment",
+        "province"
       ],
       "sql": "SELECT {{dims_outer}}SUM(CASE WHEN (h.ly_amt <= 0 AND h.amt > 0) OR (h.ly_amt > 0 AND h.amt - h.ly_amt - h.price_eff > 0) THEN 1 ELSE 0 END) AS `growth_hospitals` FROM (SELECT {{dims_outer}}customer_code, SUM(amt) AS amt, SUM(ly_amt) AS ly_amt, SUM(CASE WHEN qty <= 0 OR ly_qty <= 0 THEN 0 ELSE (amt / qty - ly_amt / ly_qty) * ly_qty END) AS price_eff FROM (SELECT {{dims_select}}{{t}}.customer_code, {{t}}.product_code, SUM({{t}}.amount) AS amt, SUM({{t}}.quantity_ea) AS qty, SUM({{t}}.ly_amount) AS ly_amt, SUM({{t}}.ly_quantity_ea) AS ly_qty FROM ads_ims_surgery_summary {{t}} {{joins}} WHERE {{t}}.year_month BETWEEN {{time_start}} AND {{time_end}} {{filters}} GROUP BY {{dims_group}}{{t}}.customer_code, {{t}}.product_code) sku GROUP BY {{dims_outer}}customer_code) h {{group_by_outer}}"
     },
@@ -1486,6 +1618,77 @@
         "出货数量"
       ],
       "description": "SUM(qty)，限 FBP"
+    },
+    {
+      "id": "nts_lt_achi",
+      "type": "derived",
+      "label": "NTS 对预测达成",
+      "unit": "ratio",
+      "expr": "{nts_act} / NULLIF({nts_lt}, 0)",
+      "aliases": [
+        "NTS 对预测达成",
+        "NTS LT 达成",
+        "NTS Progress vs LT",
+        "NTS 对 LT 进度"
+      ],
+      "description": "NTS 实际（FBP）÷ NTS LT；补齐 KPI 22「对预测达成」的 NTS 口径（IMS 口径见 ims_lt_achi）"
+    },
+    {
+      "id": "vbp_prior_year_bp",
+      "type": "simple",
+      "label": "VBP 上年全年BP",
+      "unit": "amount",
+      "model": "vbp_execution",
+      "measure": "prior_year_bp",
+      "time_scope": "none",
+      "aliases": [
+        "VBP 上年BP",
+        "各省上年BP",
+        "VBP 上一年全年BP"
+      ],
+      "description": "ads_vbp_execution_date 的 ims_bp（上一年全年 BP），按 VBP 标的 × 省；无月度时间列"
+    },
+    {
+      "id": "penetration_bp_target",
+      "type": "simple",
+      "label": "渗透率 BP 目标",
+      "unit": "amount",
+      "model": "kpi_bp",
+      "measure": "penetration_bp",
+      "aliases": [
+        "渗透率目标",
+        "Penetration BP",
+        "渗透率 BP"
+      ],
+      "description": "surgery_sales_kpi_bp_template 中 KPI=Penetration 的目标值（CAST 字符串）；供渗透率对目标达成使用，库内仅 2026 年少量记录"
+    },
+    {
+      "id": "vbp_gap",
+      "type": "derived",
+      "label": "VBP Gap",
+      "unit": "amount",
+      "expr": "{vbp_act} - {vbp_bp}",
+      "aliases": [
+        "VBP 缺口",
+        "VBP 差异",
+        "vs VBP BP",
+        "VBP 未达成金额"
+      ],
+      "description": "VBP 实际 − VBP 计划；负数表示未达标；可按 VBP 标的 × 省份拆"
+    },
+    {
+      "id": "snow_adv_act",
+      "type": "simple",
+      "label": "进阶速即纱销售额",
+      "unit": "amount",
+      "model": "ims_actual",
+      "measure": "snow_adv_amount",
+      "aliases": [
+        "Advanced SURGICEL 销售额",
+        "进阶速即纱销售",
+        "Advanced SURGICEL"
+      ],
+      "description": "1962/1963/2082/2083 的 SUM(amount)；可按省份/医院拆（经 dim_hospital）"
     }
   ]
 }

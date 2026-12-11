@@ -21,6 +21,9 @@ _KNOWLEDGE = frozenset(
 _LAB = frozenset({"ask_lab", "generate_sql", "agent_lab_sql"})
 _LEDGER = frozenset({"update_ledger"})
 _QUERY = frozenset({"query_db"})
+# 语义层查询是确定性编译+只读直连，成本低、无螺旋风险，单独给高配额；
+# 裸 SQL / 实验室生成才是需要紧约束的贵操作。
+_SEMANTIC_QUERY = frozenset({"query_db_semantic"})
 
 
 @dataclass(frozen=True)
@@ -32,6 +35,7 @@ class AgentLoopBudget:
     max_knowledge: int | None = None
     max_lab: int | None = None
     max_query_db: int | None = None
+    max_semantic_db: int | None = None
     repeat_block_at: int | None = None
     skip_suggest: bool = False
     skip_sql_review: bool = False
@@ -69,6 +73,13 @@ class AgentLoopBudget:
                     f"工具调用 query_db 已达 {self.max_query_db} 次上限。"
                     "请基于已确立事实直接给出简短结论，禁止再查。"
                 )
+        if tool in _SEMANTIC_QUERY and self.max_semantic_db is not None:
+            used = int(counts.get("semantic_db", 0))
+            if used >= self.max_semantic_db:
+                return (
+                    f"语义层查询已达 {self.max_semantic_db} 次上限。"
+                    "请基于已取回的明细直接后处理给出结论，禁止再查。"
+                )
         return None
 
     def record(self, name: str, counts: dict[str, int]) -> None:
@@ -81,6 +92,8 @@ class AgentLoopBudget:
             counts["lab"] = int(counts.get("lab", 0)) + 1
         elif tool in _QUERY:
             counts["query_db"] = int(counts.get("query_db", 0)) + 1
+        elif tool in _SEMANTIC_QUERY:
+            counts["semantic_db"] = int(counts.get("semantic_db", 0)) + 1
 
 
 __all__ = ["AgentLoopBudget", "DEFAULT_CHAT_BUDGET"]
@@ -95,6 +108,7 @@ DEFAULT_CHAT_BUDGET = AgentLoopBudget(
     max_knowledge=8,
     max_lab=20,
     max_query_db=12,
+    max_semantic_db=40,
     repeat_block_at=3,
     system_addon=(
         "\n\n## 本轮工具预算\n实验室/SQL 生成、query_db、知识检索均有次数上限。"

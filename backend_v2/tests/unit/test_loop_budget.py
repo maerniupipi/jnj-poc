@@ -36,3 +36,20 @@ def test_unlimited_budget_never_denies() -> None:
     assert budget.deny("knowledge_search", counts) is None
     assert budget.deny("ask_lab", counts) is None
     assert budget.deny("query_db", counts) is None
+
+
+def test_semantic_queries_have_separate_higher_cap_than_raw_sql() -> None:
+    budget = AgentLoopBudget(max_query_db=3, max_semantic_db=10)
+    counts: dict[str, int] = {}
+    # 语义查询不占用裸 SQL 配额
+    for _ in range(10):
+        budget.record("query_db_semantic", counts)
+    assert counts.get("query_db", 0) == 0
+    assert budget.deny("query_db", counts) is None
+    assert "语义层" in (budget.deny("query_db_semantic", counts) or "")
+    # 裸 SQL 仍受紧配额约束
+    counts = {}
+    for _ in range(3):
+        budget.record("query_db", counts)
+    assert "query_db" in (budget.deny("query_db", counts) or "")
+    assert budget.deny("query_db_semantic", counts) is None

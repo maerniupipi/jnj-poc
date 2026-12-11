@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { isSessionLive, loadSessions, store } from '../store.js'
 import SessionStar from './SessionStar.vue'
+import SessionDelete from './SessionDelete.vue'
 
 defineEmits(['open'])
 const periods = [['today', '今天'], ['yesterday', '昨天'], ['older', '历史']]
@@ -21,6 +22,7 @@ const groups = computed(() => periods.map(([period, label]) => ({
           <span>{{ session.title || '未命名会话' }}</span><i v-if="isSessionLive(session.id)" title="正在回答" aria-label="正在回答" />
         </button>
         <SessionStar :session-id="session.id" :title="session.title" :active="session.is_favorite" />
+        <SessionDelete :session-id="session.id" :title="session.title" />
       </div>
     </section>
     <p v-if="!groups.length && !store.sidebarError" class="recent-notice">{{ store.token ? '暂无历史对话' : '登录后查看历史对话' }}</p>

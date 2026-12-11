@@ -8,6 +8,7 @@ import {
   buildPreviewQuery, cleanMetricForType, dependencies, diffContent, formatCell, formatValueMap, formulaText, issuesFor,
   joinAliases, matchesSearch, parseValueMap, renameReferences, reportFromError, splitAliases, unitLabel,
 } from '../utils/semanticLayer.js'
+import SemanticGraph from '../components/SemanticGraph.vue'
 
 const TABS = [
   { key: 'metrics', label: '指标', base: 'new_metric' },
@@ -15,7 +16,7 @@ const TABS = [
   { key: 'models', label: '语义模型', base: 'new_model' },
 ]
 // 编辑三类对象 + 试算，同一排 tab：试算是验证用的，不该压在编辑区上方
-const NAV_TABS = [...TABS, { key: 'trial', label: '试算' }]
+const NAV_TABS = [...TABS, { key: 'trial', label: '试算' }, { key: 'graph', label: '图谱' }]
 const STATUS_LABELS = { published: '已发布', draft: '草稿', archived: '已归档' }
 // 列表和筛选里只放短名，完整的「简单（simple）」留给类型下拉
 const TYPE_LABELS = { simple: '简单', derived: '派生', template: '模板' }
@@ -569,7 +570,7 @@ onBeforeUnmount(() => {
 
     <nav class="sl-tabs" aria-label="语义层分区">
       <button v-for="t in NAV_TABS" :key="t.key" type="button" :aria-pressed="tab === t.key" @click="selectTab(t.key)">
-        {{ t.label }}<small v-if="t.key !== 'trial'">{{ content[t.key].length }}</small>
+        {{ t.label }}<small v-if="t.key !== 'trial' && t.key !== 'graph'">{{ content[t.key].length }}</small>
       </button>
     </nav>
 
@@ -687,6 +688,11 @@ onBeforeUnmount(() => {
           </div>
         </template>
       </section>
+    </div>
+
+    <!-- 图谱：只读知识图谱，底层定义不变 -->
+    <div v-else-if="tab === 'graph'" class="sl-graph">
+      <SemanticGraph :content="content" />
     </div>
 
     <!-- 编辑：左列表右表单 -->
@@ -972,6 +978,7 @@ onBeforeUnmount(() => {
 
 /* 试算 */
 .sl-trial{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:16px;align-items:start}
+.sl-graph{height:calc(100vh - 230px);min-height:460px}
 .sl-builder{background:var(--surface,#fff);border:1px solid var(--line);border-radius:12px;display:grid}
 .sl-block{padding:12px 14px;border-bottom:1px solid var(--line);display:grid;gap:8px}
 .sl-block-head{display:flex;align-items:baseline;gap:8px}.sl-block-head h3{margin:0;font-size:14px}.sl-block-head small{color:var(--ink-2);font-size:12px}

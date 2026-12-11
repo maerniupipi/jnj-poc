@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Mapping
 from datetime import datetime, timezone
@@ -68,6 +69,8 @@ class NestedAgentRunner:
             ChatTurn(role="user", content=question),
         ]
         last_answer = ""
+        last_rows: list = []
+        last_columns: list = []
         try:
             for step in range(1, _MAX_STEPS + 1):
                 emit(AgentEventType.STEP_START, {"step": step})
@@ -117,6 +120,9 @@ class NestedAgentRunner:
                         last_answer = str(result.payload.get("sql") or result.output)
                     elif result.ok:
                         last_answer = result.output
+                    if call.name == "query_db" and result.ok and result.payload.get("rows"):
+                        last_rows = list(result.payload.get("rows") or [])
+                        last_columns = list(result.payload.get("columns") or [])
             else:
                 return ToolCallResult(
                     ok=False,
@@ -136,11 +142,21 @@ class NestedAgentRunner:
             )
 
         answer = last_answer or f"{spec.name}没有给出可用结果。"
+        if last_rows:
+            # 带回已核验行，主 agent 可直接引用真值，无需再 query_db 回放（避免证据不匹配）
+            preview = json.dumps(last_rows[:10], ensure_ascii=False, default=str)
+            answer += f"\n已核验结果行（columns={last_columns}，可直接引用，无需再 query_db）：{preview}"
         emit(AgentEventType.AGENT_DONE, {"answer": answer})
         return ToolCallResult(
             ok=True,
             output=answer,
-            payload={"agent_id": spec.id, "agent_name": spec.name, "text": answer},
+            payload={
+                "agent_id": spec.id,
+                "agent_name": spec.name,
+                "text": answer,
+                "rows": last_rows[:10],
+                "columns": last_columns,
+            },
         )
 
 

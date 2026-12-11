@@ -191,3 +191,54 @@ test('issuesFor matches by metric field or whole-word id in the message', async 
   assert.equal(issuesFor(issues, 'dimensions', 'bu').length, 0)
   assert.equal(issuesFor(issues, 'models', 'ghost').length, 1)
 })
+
+const graphContent = {
+  models: [{ id: 'sales', label: '销售', table: 'ads_sales', joins: [{ id: 'product', table: 'dim_product', on: 'x' }], measures: [{ id: 'amount', agg: 'sum', expr: '{t}.amount' }, { id: 'bp', agg: 'sum', expr: '{t}.bp' }] }],
+  dimensions: [{ id: 'bu', label: 'BU', bindings: { sales: { expr: '{t}.bu' } } }],
+  metrics: [
+    { id: 'act', label: '实际', type: 'simple', model: 'sales', measure: 'amount' },
+    { id: 'plan', label: '计划', type: 'simple', model: 'sales', measure: 'bp' },
+    { id: 'achi', label: '达成率', type: 'derived', expr: '{act} / NULLIF({plan}, 0)' },
+    { id: 'mid', label: '中间量', type: 'simple', model: 'sales', measure: 'amount', hidden: true },
+  ],
+}
+
+test('buildSemanticGraph maps models, metrics, dimensions and their relations', async () => {
+  const { buildSemanticGraph } = await import('../src/utils/semanticLayer.js')
+  const g = buildSemanticGraph(graphContent)
+  const ids = g.nodes.map(n => n.id)
+  assert.ok(ids.includes('model:sales') && ids.includes('metric:achi') && ids.includes('dim:bu'))
+  assert.equal(ids.includes('measure:sales.amount'), false)
+  assert.equal(ids.includes('table:ads_sales'), false)
+  const edge = (s, t) => g.links.find(l => l.source === s && l.target === t)
+  assert.equal(edge('metric:act', 'model:sales').label, '取自')
+  assert.equal(edge('metric:achi', 'metric:act').label, '引用')
+  assert.equal(edge('metric:achi', 'metric:plan').label, '引用')
+  assert.equal(edge('dim:bu', 'model:sales').label, '绑定')
+  assert.equal(g.categories.length, 5)
+})
+
+test('buildSemanticGraph expands measures and tables on demand', async () => {
+  const { buildSemanticGraph } = await import('../src/utils/semanticLayer.js')
+  const g = buildSemanticGraph(graphContent, { showMeasures: true, showTables: true })
+  const ids = g.nodes.map(n => n.id)
+  assert.ok(ids.includes('measure:sales.amount') && ids.includes('table:ads_sales') && ids.includes('table:dim_product'))
+  const edge = (s, t) => g.links.find(l => l.source === s && l.target === t)
+  assert.equal(edge('model:sales', 'table:ads_sales').label, '对应')
+  assert.equal(edge('model:sales', 'table:dim_product').label, '关联')
+  assert.equal(edge('model:sales', 'measure:sales.amount').label, '含')
+  assert.equal(edge('metric:act', 'measure:sales.amount').label, '用度量')
+})
+
+test('buildSemanticGraph focus keeps only the node and its direct neighbors', async () => {
+  const { buildSemanticGraph } = await import('../src/utils/semanticLayer.js')
+  const g = buildSemanticGraph(graphContent, { focus: 'metric:achi' })
+  assert.deepEqual(g.nodes.map(n => n.id).sort(), ['metric:achi', 'metric:act', 'metric:plan'])
+  assert.equal(g.links.length, 2)
+})
+
+test('buildSemanticGraph can drop hidden intermediate metrics', async () => {
+  const { buildSemanticGraph } = await import('../src/utils/semanticLayer.js')
+  assert.ok(buildSemanticGraph(graphContent).nodes.some(n => n.id === 'metric:mid'))
+  assert.equal(buildSemanticGraph(graphContent, { includeHidden: false }).nodes.some(n => n.id === 'metric:mid'), false)
+})

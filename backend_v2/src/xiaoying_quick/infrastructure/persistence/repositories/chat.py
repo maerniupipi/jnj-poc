@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, literal, select, union_all, update
+from sqlalchemy import delete, func, literal, select, union_all, update
 from sqlalchemy.orm import Session, aliased
 
 from ....modules.chat.contracts import ChatMessage, ChatQuestion, ChatSession, MessageRole
@@ -16,6 +16,7 @@ from ..models.chat import (
     ChatMessageModel,
     ChatSessionModel,
     ClarificationCaseModel,
+    SessionDomainPatchModel,
 )
 from ..models.runs import RunModel
 
@@ -152,6 +153,21 @@ class SqlAlchemyChatRepository:
                 updated_at=row.updated_at,
             )
             .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    def delete_session(self, owner_id: str, chatbot_id: str, session_id: str) -> bool:
+        """删除会话及其消息/澄清/域补丁；runs 作为审计保留。SQLite 未开外键级联，显式清子表。"""
+        if self.owned_session(owner_id, chatbot_id, session_id) is None:
+            return False
+        for child in (SessionDomainPatchModel, ClarificationCaseModel, ChatMessageModel):
+            self._session.execute(delete(child).where(child.session_id == session_id))
+        result = self._session.execute(
+            delete(ChatSessionModel).where(
+                ChatSessionModel.id == session_id,
+                ChatSessionModel.owner_id == owner_id,
+                self._chatbot_filter(chatbot_id),
+            )
         )
         return result.rowcount == 1
 

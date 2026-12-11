@@ -317,6 +317,9 @@ def build_agent_service(
         bot = bot_store.require(str(meta.get("chatbot_id") or "ddi"), principal)
         chatbot_label = bot["name"]
         knowledge_document_ids = bot.get("knowledge_document_ids") or []
+        if not knowledge_document_ids and bot.get("lab_ids"):
+            # 未显式绑定知识的实验室助手默认放行全部已发布知识，避免空白名单让检索/读取空转
+            knowledge_document_ids = _default_knowledge_document_ids(database)
         lab_ids = tuple(value for value in lab_ids if value in bot.get("lab_ids", []))
         current_ids = bot_store.active_workbook_ids(bot, run_record.owner_user_id)
         if meta.get("analysis_access") and meta["analysis_access"] != access_stamp(principal, bot, current_ids):
@@ -443,7 +446,9 @@ def build_agent_service(
         if provider == "bootcamp":
             mode_prompt += (
                 "\n注意：上文说 query_db 只回放 Bootcamp 证据、不能执行自写 SQL——"
-                "query_db(semantic=...) 例外，它由语义层编译后直连业务库执行。"
+                "query_db(semantic=...) 和 query_db(compose=...) 例外，它们由语义层编译后直连业务库执行。"
+                "generate_sql / agent_lab_sql 用于维度真值探测（distinct 取值/编码→名称），"
+                "探测 SQL 可作为 compose 的 sql_parts 参与拼接；分析 SQL 一律交给语义层；实验室失败不要反复重试。"
             )
     primitives = build_primitive_tools(
         lab_ids=lab_ids,
@@ -737,6 +742,17 @@ def build_semantic_executor(app: FastAPI, database: Session) -> SemanticExecutor
     if azai is not None:
         return SemanticExecutor(execute=azai, dialect="mysql", label="AZAI")
     return None
+
+
+def _default_knowledge_document_ids(database: Session) -> list[str]:
+    """未绑定知识的实验室助手的默认白名单：全部已发布文档（含 reference 类实验室文档）。"""
+    from xiaoying_quick.modules.knowledge.library import published_documents
+
+    docs = published_documents(
+        SqlAlchemyKnowledgeRepository(database).effective_entries(datetime.now(timezone.utc))
+    )
+    values = docs.values() if isinstance(docs, dict) else docs
+    return [doc.id for doc in values]
 
 
 def _azai_executor(settings: Settings):

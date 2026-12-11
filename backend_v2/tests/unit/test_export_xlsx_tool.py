@@ -53,10 +53,10 @@ def test_query_db_clips_visible_rows_and_points_to_export() -> None:
     )
     assert result.ok is True
     assert len(result.payload["rows"]) == 462
-    assert "仅展示前 30 行，共 462 行" in result.output
+    assert "仅展示前 240 行，共 462 行" in result.output
     assert "export_xlsx" in result.output
-    assert "城市29" in result.output
-    assert "城市30" not in result.output
+    assert "城市239" in result.output
+    assert "城市240" not in result.output
 
 
 def test_export_xlsx_writes_full_grid_and_ignores_model_rows() -> None:

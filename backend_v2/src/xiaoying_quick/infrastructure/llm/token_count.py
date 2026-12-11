@@ -52,7 +52,7 @@ def _for_template(message):
 
 class PromptCounter:
     def __init__(self, body):
-        self.qwen = "qwen3.5" in str(body.get("model", "")).lower()
+        self.qwen = "qwen3" in str(body.get("model", "")).lower()
         self.tools = body.get("tools") or []
         self.thinking = body.get("enable_thinking", True)
 

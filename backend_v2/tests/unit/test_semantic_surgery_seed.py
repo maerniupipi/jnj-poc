@@ -24,7 +24,7 @@ KPI_METRICS = {
     10: ["nts_lt", "ims_lt"], 11: ["nts_achi"], 12: ["nts_yoy"], 13: ["vbp_act"], 14: ["vbp_bp"],
     15: ["vbp_achi"], 16: ["vbp_yoy"], 17: ["ims_gap", "nts_gap"],
     18: ["hospitals_with_sales", "hospitals_with_bp"], 19: ["growth_hospitals"],
-    20: ["vbp_cycle_month"], 21: ["contract_fulfill_rate"], 22: ["ims_lt_achi"],
+    20: ["vbp_cycle_month"], 21: ["contract_fulfill_rate"], 22: ["ims_lt_achi", "nts_lt_achi"],
     23: ["ims_projection"], 24: ["ly_mtd_progress"], 25: ["ncs_target_hospitals"],
     26: ["ncs_visited_hospitals"], 27: ["ncs_coverage"], 28: ["ncs_dept_meetings"],
     29: ["sfx_penetration", "snow_adv_penetration"], 30: ["ims_qty", "nts_qty"],
@@ -79,15 +79,29 @@ def test_typical_questions_compile(layer, question, payload, expected) -> None:
 def test_unsupported_cases_from_md_are_rejected(layer) -> None:
     from xiaoying_quick.modules.semantic import SemanticQueryError
 
-    # 「按医院看 IMS BP」「按省份看 IMS」在 md 里明确不支持
+    # LT 只有 Surgery 整体月度值，不能按 BU 拆；BP 挂单产品编码，不能按 SKU 拆
     for payload in (
-        {"metrics": ["ims_bp"], "dimensions": ["hospital"]},
-        {"metrics": ["ims_act"], "dimensions": ["province"]},
         {"metrics": ["ims_lt"], "dimensions": ["bu"]},
+        {"metrics": ["ims_bp"], "dimensions": ["product"]},
     ):
         with pytest.raises(SemanticQueryError) as info:
             resolve_query(layer, payload)
         assert info.value.kind == "unsupported_dimension"
+
+
+def test_real_question_gaps_now_supported(layer) -> None:
+    # 真实问题需要：医院级年度达成（BP 有 customer_code）、IMS 经 dim_hospital 取省份/分级
+    for payload in (
+        {"metrics": ["ims_bp"], "dimensions": ["hospital"]},
+        {"metrics": ["ims_annual_achi"], "dimensions": ["hospital"]},
+        {"metrics": ["ims_act"], "dimensions": ["province"]},
+        {"metrics": ["ims_gap"], "dimensions": ["province", "hospital"]},
+        {"metrics": ["sfx_penetration"], "dimensions": ["province"]},
+        {"metrics": ["growth_hospitals"], "dimensions": ["segment"]},
+        {"metrics": ["vbp_gap"], "dimensions": ["vbp_batch", "province"]},
+    ):
+        resolved = resolve_query(layer, payload)
+        compile_query(layer, resolved, dialect="mysql")
 
 
 def test_default_anchor_is_last_complete_month(layer) -> None:

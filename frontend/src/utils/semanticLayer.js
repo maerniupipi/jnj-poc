@@ -278,3 +278,79 @@ export function issuesFor(issues, kind, id) {
   const word = new RegExp(`(^|[^a-z0-9_])${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9_]|$)`)
   return issues.filter(issue => (kind === 'metrics' && issue.metric === id) || (!issue.metric && word.test(issue.message || '')))
 }
+
+// ---------------- 知识图谱：把语义层定义转成节点/边，纯数据，不碰 echarts ----------------
+
+export const GRAPH_CATEGORIES = ['语义模型', '指标', '维度', '度量', '物理表']
+
+/**
+ * 把语义层 content 转成图谱数据（供 echarts graph 系列直接消费）。
+ * 节点 id 带类型前缀避免重名：model:/metric:/dim:/measure:/table:。
+ * options：showMeasures/showTables 展开度量与物理表；includeHidden 是否含中间量；
+ * focus 给一个节点 id 时只返回它和直接邻居构成的子图。
+ */
+export function buildSemanticGraph(content, options = {}) {
+  const { showMeasures = false, showTables = false, includeHidden = true, focus = null } = options
+  const models = content?.models || []
+  const metrics = content?.metrics || []
+  const dimensions = content?.dimensions || []
+  const nodes = new Map()
+  const linkKeys = new Set()
+  const links = []
+  const addNode = (id, name, category, extra = {}) => {
+    if (!nodes.has(id)) nodes.set(id, { id, name, category, ...extra })
+  }
+  const addLink = (source, target, label, kind) => {
+    const key = `${source}|${target}|${kind}`
+    if (linkKeys.has(key)) return
+    linkKeys.add(key)
+    links.push({ source, target, label, kind })
+  }
+
+  // 先建全部节点，再连边，避免派生指标引用到后面才出现的指标
+  for (const m of models) {
+    addNode(`model:${m.id}`, m.label || m.id, 0, { kind: 'models', refId: m.id, table: m.table || '' })
+    if (showTables && m.table) addNode(`table:${m.table}`, m.table, 4, { kind: 'table', refId: m.table })
+    if (showTables) for (const j of m.joins || []) if (j.table) addNode(`table:${j.table}`, j.table, 4, { kind: 'table', refId: j.table })
+    if (showMeasures) for (const ms of m.measures || []) addNode(`measure:${m.id}.${ms.id}`, ms.id, 3, { kind: 'measure', refId: ms.id, model: m.id })
+  }
+  for (const d of dimensions) addNode(`dim:${d.id}`, d.label || d.id, 2, { kind: 'dimensions', refId: d.id })
+  for (const mt of metrics) {
+    if (!includeHidden && mt.hidden) continue
+    addNode(`metric:${mt.id}`, mt.label || mt.id, 1, { kind: 'metrics', refId: mt.id, metricType: mt.type, hidden: !!mt.hidden })
+  }
+
+  for (const m of models) {
+    if (showTables && m.table) addLink(`model:${m.id}`, `table:${m.table}`, '对应', 'table')
+    if (showTables) for (const j of m.joins || []) if (j.table) addLink(`model:${m.id}`, `table:${j.table}`, '关联', 'join')
+    if (showMeasures) for (const ms of m.measures || []) addLink(`model:${m.id}`, `measure:${m.id}.${ms.id}`, '含', 'measure')
+  }
+  for (const d of dimensions) {
+    for (const modelId of Object.keys(d.bindings || {})) if (nodes.has(`model:${modelId}`)) addLink(`dim:${d.id}`, `model:${modelId}`, '绑定', 'binding')
+  }
+  for (const mt of metrics) {
+    if (!nodes.has(`metric:${mt.id}`)) continue
+    if (mt.type === 'derived') {
+      for (const r of metricRefs(mt.expr)) if (nodes.has(`metric:${r}`)) addLink(`metric:${mt.id}`, `metric:${r}`, '引用', 'ref')
+    } else if (mt.model && nodes.has(`model:${mt.model}`)) {
+      addLink(`metric:${mt.id}`, `model:${mt.model}`, '取自', 'model')
+      if (showMeasures && mt.type === 'simple' && mt.measure) {
+        const nid = `measure:${mt.model}.${mt.measure}`
+        if (nodes.has(nid)) addLink(`metric:${mt.id}`, nid, '用度量', 'measure')
+      }
+    }
+  }
+
+  let nodeList = [...nodes.values()]
+  let linkList = links.filter(l => nodes.has(l.source) && nodes.has(l.target))
+  if (focus && nodes.has(focus)) {
+    const keep = new Set([focus])
+    for (const l of linkList) {
+      if (l.source === focus) keep.add(l.target)
+      if (l.target === focus) keep.add(l.source)
+    }
+    nodeList = nodeList.filter(n => keep.has(n.id))
+    linkList = linkList.filter(l => keep.has(l.source) && keep.has(l.target))
+  }
+  return { categories: GRAPH_CATEGORIES.map(name => ({ name })), nodes: nodeList, links: linkList }
+}

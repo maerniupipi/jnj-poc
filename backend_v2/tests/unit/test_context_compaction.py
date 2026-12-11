@@ -46,6 +46,21 @@ def test_threshold_counts_templated_qwen_tokens_and_keeps_scope(limit, expected)
         assert body["messages"] == original["messages"]
 
 
+def test_qwen3_family_counts_with_bundled_tokenizer_instead_of_utf8_bytes():
+    prose = "截止到2026年10月，哪些医院连续3个月增长但年度仍未达成" * 40
+    utf8_bytes = len(prose.encode("utf-8"))
+    counts = {}
+    for model_id in ("qwen3.5-122b-a10b", "qwen3.8-flash", "Qwen3.8-Max"):
+        counter = PromptCounter({"model": model_id})
+        assert counter.source == "tokenizer"
+        counts[model_id] = counter.text_size(prose)
+        assert counts[model_id] < utf8_bytes // 2
+    assert counts["qwen3.8-flash"] == counts["qwen3.5-122b-a10b"] == counts["Qwen3.8-Max"]
+    other = PromptCounter({"model": "step-3.7-flash"})
+    assert other.source == "estimate"
+    assert other.text_size(prose) == utf8_bytes
+
+
 def test_tool_results_and_pending_parallel_calls_remain_valid_after_compaction():
     body = _body()
     body["messages"] = [body["messages"][0], body["messages"][-1]]

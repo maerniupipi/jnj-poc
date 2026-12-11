@@ -886,8 +886,14 @@ class AgentRunService:
         repeats = self._count_repeat(call.name, arguments)
         review: dict[str, Any] | None = None
         repeat_at = self._repeat_block_at()
+        # 语义层查询（含拼接查询）与裸 SQL 分开计预算：前者确定性编译+只读直连，成本低，配额高
+        budget_name = call.name
+        if call.name == "query_db" and isinstance(arguments, Mapping) and (
+            arguments.get("semantic") or arguments.get("compose")
+        ):
+            budget_name = "query_db_semantic"
         budget_deny = (
-            self._loop_budget.deny(call.name, self._budget_counts)
+            self._loop_budget.deny(budget_name, self._budget_counts)
             if self._loop_budget is not None
             else None
         )
@@ -898,12 +904,12 @@ class AgentRunService:
                 ok=False,
                 output=(
                     f"完全相同的 {call.name} 调用已经重复 {repeats} 次，再执行不会产生任何新信息。"
-                    "请停止重复：更换参数或工具，或直接基于已掌握的信息回答用户。"
+                    "请停止重复：直接用已取回的结果行后处理作答，或更换参数/工具；不要同参重查。"
                 ),
             )
         else:
             if self._loop_budget is not None:
-                self._loop_budget.record(call.name, self._budget_counts)
+                self._loop_budget.record(budget_name, self._budget_counts)
             extras = dict(self._tool_dependencies)
             extras["upstream_hops"] = self._hops
             extras["query_tables"] = self._query_tables
@@ -1058,6 +1064,20 @@ class AgentRunService:
 
     def _count_repeat(self, name: str, arguments: Mapping[str, Any]) -> int:
         key = f"{name}:{json.dumps(arguments, ensure_ascii=False, sort_keys=True, default=str)}"
+        if name == "query_db" and isinstance(arguments.get("semantic"), Mapping):
+            # 语义级去重：同指标/维度/时间/过滤即同一份数据，换排序/limit 不算新信息
+            sem = arguments["semantic"]
+            canonical = {
+                "metrics": sorted(sem.get("metrics") or []),
+                "dimensions": sorted(sem.get("dimensions") or []),
+                "time": sem.get("time") or {},
+                "filters": sorted(
+                    (json.dumps(f, ensure_ascii=False, sort_keys=True) for f in sem.get("filters") or [])
+                ),
+                "limit": sem.get("limit"),
+                "order_by": sem.get("order_by") or [],
+            }
+            key = f"query_db_semantic:{json.dumps(canonical, ensure_ascii=False, sort_keys=True)}"
         repeats = self._call_repeats.get(key, 0) + 1
         self._call_repeats[key] = repeats
         return repeats

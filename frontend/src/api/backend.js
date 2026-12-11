@@ -118,6 +118,7 @@ export const api = {
   favoriteSessions: (params) => request('GET', query('/api/v2/chat/sessions/favorites', params)),
   ownSession: (id, chatbotId) => request('GET', query('/api/v2/chat/sessions/' + encodeURIComponent(id), { chatbot_id: chatbotId })),
   setSessionFavorite: (id, chatbotId, value) => request('PUT', query('/api/v2/chat/sessions/' + encodeURIComponent(id) + '/favorite', { chatbot_id: chatbotId }), { is_favorite: value }),
+  deleteSession: (id, chatbotId) => request('DELETE', query('/api/v2/chat/sessions/' + encodeURIComponent(id), { chatbot_id: chatbotId })),
   chatQuestions: (params = {}) => request('GET', query('/api/v2/chat/questions', params)),
   chatModels: () => request('GET', '/api/v2/chat/models'),
   chatMessages: (sessionId, { signal } = {}) => request('GET', `/api/v2/chat/sessions/${encodeURIComponent(sessionId)}/messages`, undefined, { signal }),

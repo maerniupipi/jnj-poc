@@ -37,6 +37,10 @@ from xiaoying_quick.modules.context import (
 from xiaoying_quick.modules.knowledge import CandidateRequest, KnowledgeScope, MemoryWriteRequest
 from xiaoying_quick.modules.labs import LabRequest
 from xiaoying_quick.modules.labs.contracts import LabContractError
+from xiaoying_quick.application.agent_run.semantic_compose import (
+    COMPOSE_PARAMETER,
+    prepare_composed_query,
+)
 from xiaoying_quick.application.agent_run.semantic_exec import (
     SEMANTIC_PARAMETER,
     prepare_semantic_query,
@@ -51,7 +55,8 @@ from xiaoying_quick.modules.labs.lab_features import (
 from xiaoying_quick.shared.ids import new_id
 
 #: Rows the model gets to see in context; the full set stays in the payload.
-_MODEL_VISIBLE_ROWS = 30
+_MODEL_VISIBLE_ROWS = 240
+_MODEL_VISIBLE_BYTES = 8_000
 _KNOWLEDGE_READ_CHARS = 20_000
 #: knowledge_search drops personal memory when the run asked for a clean slate.
 _KNOWLEDGE_SOURCES_WITHOUT_MEMORY = frozenset(
@@ -264,7 +269,10 @@ def build_query_db_tool(
     async def execute(context: AgentToolContext, arguments: Mapping[str, Any]) -> ToolCallResult:
         sql = str(arguments.get("sql") or "").strip().rstrip(";").strip()
         semantic_arg = arguments.get("semantic") if semantic else None
+        compose_arg = arguments.get("compose") if semantic else None
         prepared = None
+        if compose_arg and (semantic_arg or sql):
+            return ToolCallResult(ok=False, output="compose（拼接查询）不能与 sql / semantic 同时使用。")
         if semantic_arg:
             if sql:
                 return ToolCallResult(ok=False, output="sql 与 semantic 只能二选一。")
@@ -272,10 +280,19 @@ def build_query_db_tool(
             if isinstance(prepared, ToolCallResult):
                 return prepared
             sql = prepared.sql
+        elif compose_arg:
+            prepared = prepare_composed_query(context, compose_arg)
+            if isinstance(prepared, ToolCallResult):
+                return prepared
+            sql = prepared.sql
         if not sql:
             return ToolCallResult(
                 ok=False,
-                output="缺少参数：请提供 semantic（语义层查询）或 sql。" if semantic else "缺少必填参数 sql。",
+                output=(
+                    "缺少参数：请提供 compose（嵌套问题拼接）、semantic（语义层查询）或 sql。"
+                    if semantic
+                    else "缺少必填参数 sql。"
+                ),
             )
         source = _lab_context_meta(context)
         if provider:
@@ -296,11 +313,14 @@ def build_query_db_tool(
             if callable(getattr(adapter, "source_for", None)):
                 source.update(adapter.source_for(sql))
         except Exception as exc:  # noqa: BLE001 — surfaced to the model as a fact.
+            hint = (
+                prepared.error_hint
+                if prepared is not None and prepared.error_hint
+                else "请检查表名/字段，或换问法再 generate_sql。"
+            )
             return ToolCallResult(
                 ok=False,
-                output=(
-                    f"SQL 执行失败：{str(exc)[:800]}。请检查表名/字段，或换问法再 generate_sql。"
-                ),
+                output=f"SQL 执行失败：{str(exc)[:800]}。{hint}",
                 payload={"sql": sql},
             )
         if not columns and not rows:
@@ -310,12 +330,21 @@ def build_query_db_tool(
                 payload={**source, "sql": sql, "columns": [], "rows": [], "truncated": False},
             )
         visible = rows[:_MODEL_VISIBLE_ROWS]
-        table = ["| " + " | ".join(str(column) for column in columns) + " |"]
-        table.append("|" + "---|" * len(columns))
-        table.extend("| " + " | ".join(_cell_text(cell) for cell in row) + " |" for row in visible)
+        # 紧凑 CSV 比 markdown 表省 token；字节上限防止明细撑爆上下文
+        table = [",".join(str(column) for column in columns)]
+        budget = _MODEL_VISIBLE_BYTES
+        shown = 0
+        for row in visible:
+            line = ",".join(_cell_text(cell).replace(",", "，") for cell in row)
+            size = len(line.encode("utf-8"))
+            if budget - size < 0:
+                break
+            budget -= size
+            table.append(line)
+            shown += 1
         notes = []
-        if len(rows) > len(visible):
-            notes.append(f"仅展示前 {len(visible)} 行，共 {len(rows)} 行")
+        if len(rows) > shown:
+            notes.append(f"仅展示前 {shown} 行，共 {len(rows)} 行")
             try:
                 report_unit = context.dependency("ddi_report_unit")
             except LookupError:
@@ -351,14 +380,19 @@ def build_query_db_tool(
         "数据库查询：对已配置的本地数据源执行一条只读 SELECT，返回列与数据行。"
         "只允许查询配置里勾选的表。未配置本地连接时，若环境提供了 AZAI 则回退远程查询。"
         "只允许单条 SELECT；执行失败或结果为空时应观察原因并调整 SQL 或换用其他工具。"
-        "返回给你的表格最多 30 行；超过 30 行时必须再调用 export_xlsx 把完整结果交给用户下载。"
+        "返回给你的结果为紧凑 CSV，最多 240 行且受字节上限截断；完整结果请调用 export_xlsx 导出给用户下载。"
     )
     if semantic:
         description = (
-            "数据库查询。优先传 semantic（语义层查询）：只需给出指标、维度、过滤和时间，"
-            "系统按已发布的指标定义编译 SQL 并直连执行，口径由定义保证。"
+            "数据库查询，三种用法三选一。"
+            "semantic：一个子问题，给指标、维度、过滤、时间，系统按已发布的指标定义编译 SQL 并直连执行，口径由定义保证。"
+            "compose：嵌套问题（后一步依赖前一步筛出的集合，如先找出满足条件的医院再看它们的拜访），"
+            "把各子问题放进 parts，由你写最外层 sql 把它们拼成一条语句一次执行，子查询的中间行不进入对话；"
+            "常见模式可用 templates（consecutive_growth 连续增长、share 占比）；实验室给出的真值探测 SQL 放进 sql_parts。"
+            "sql：仅在语义层确实不覆盖时，使用实验室生成的 SQL。"
+            "互相独立的并列问题请分别调用 semantic，不要用 compose。"
             "语义层返回「不在指标体系内 / 不支持该维度」时，才改用实验室生成的 sql。"
-            "返回给你的表格最多 30 行；超过 30 行时必须再调用 export_xlsx 把完整结果交给用户下载。"
+            "返回给你的结果为紧凑 CSV，最多 240 行且受字节上限截断；不要同参重查。"
         )
     return ToolSpec(
         name="query_db",
@@ -368,6 +402,7 @@ def build_query_db_tool(
                 "type": "object",
                 "properties": {
                     "semantic": SEMANTIC_PARAMETER,
+                    "compose": COMPOSE_PARAMETER,
                     "sql": {
                         "type": "string",
                         "description": "一条完整的只读 SELECT 语句；仅在语义层不覆盖时使用",
@@ -433,7 +468,7 @@ def build_export_xlsx_tool() -> ToolSpec:
         if table.get("truncated") or len(table["rows"]) > MAX_EXPORT_ROWS:
             notes.append("源查询结果曾被截断，工作簿只包含当前保留的行。")
         notes.append(f"请把下面的下载链接交给用户：[{filename}]({download_path})")
-        notes.append("聊天里只展示前 30 行，完整数据以工作簿为准。")
+        notes.append("聊天里只展示前 10 行，完整数据以工作簿为准。")
         return ToolCallResult(
             ok=True,
             output="\n".join(notes),
@@ -453,7 +488,7 @@ def build_export_xlsx_tool() -> ToolSpec:
             "xlsx 导出：把本轮已核验 query_db 里行数最多的那份完整结果写成工作簿，"
             "并返回下载链接。后面如果还有 1 行探测查询，仍导出前面那份大结果，"
             "不要把探测查询当成最终表。"
-            "聊天和本工具都不会把全部行写进上下文；超过 30 行的最终取数必须调用本工具。"
+            "聊天和本工具都不会把全部行写进上下文；超过 10 行的最终取数必须调用本工具。"
             "title 写这个问题是什么，summary 写结果的简要说明（口径/时间/行数等）。"
             "不要传行数据。"
         ),

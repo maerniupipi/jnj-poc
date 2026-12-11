@@ -42,9 +42,9 @@
 | level2 标签 | `level2_tag` | `BM`、`EU` |
 | 是否 VBP | `vbp_or_nonvbp` | `VBP`、`Non-VBP` |
 | VBP 标的 | `vbp_batch`（均一期） | `Non-VBP`、`GD Alliance`、`Jiangsu Alliance`、`BTH Alliance` |
-| 省份 | 仅 VBP 表 `province_name` | Guangdong、Hunan、Jiangsu、Zhejiang、Anhui、Shandong、Beijing、Tianjin、Liaoning |
+| 省份 | VBP 表 `province_name`；IMS 经 `dim_hospital.province_en` | Guangdong、Hunan、Jiangsu、Zhejiang、Anhui、Shandong、Beijing、Tianjin、Liaoning、Shanghai、Sichuan |
 
-**默认**：未指明月份用最近完整月 **2026-11**；未指明年份按 **2026 年**。IMS 事实表没有省份和城市，涉及“各省 IMS”时说明不支持。  
+**默认**：未指明月份用最近完整月 **2026-11**；未指明年份按 **2026 年**。IMS 事实表本身无省份列，但经 `dim_hospital` 关联可按省份看 IMS（语义层已绑定）。  
 「销售」未加说明时指 **IMS 实际销售额**；「计划 / 目标」指 BP，「预测」才指 LT。
 
 ## 4. 支持的 KPI（仅下列；同义已合并）
@@ -79,8 +79,8 @@
 - 「VBP / 集采」未说标的 → 先给 VBP 合计，并按 `vbp_batch` 列出三个联盟；需要单算时再问。
 - 「渗透率」未说产品 → 默认缝线 **SFX 渗透率**；提到进阶速即纱才用 SKU 组合口径。
 - 「本月 / 最新月」→ 数据最新月是 2026-11，不是日历当月 2026-12；说“12 月进度”时用日表 MTD。
-- 「各省 IMS」→ IMS 事实表没有省份，只有 VBP 相关表有；说明无法按省份看 IMS。
-- 按医院或 SKU 看 IMS BP → BP 挂在单产品编码上，按医院 / SKU 拆没有意义；只按月份 × BU 看。
+- 「各省 IMS」→ IMS 事实表本身无省份列，但经 `dim_hospital`（customer_code 关联）可取省份/分级/核心广域；语义层已绑定 province/segment/region_type，可按省份看 IMS。
+- 按医院看 IMS BP → 现已支持（BP 表有 customer_code，可得医院级年度目标）；按 SKU 看 BP 仍无意义（BP 挂单产品编码），只按月份 × BU × 医院 看。
 - 金额单位 → 库内是原值，未换算美元；回答里注明“万元”或“百万元”。
 
 - 「BIO×BM」等交叉维度：先按 `业务知识.md` §11 映射字段；月表 `level2_tag`(BM) 与日表 `customer_region_name`(BM) 口径不同，不可混用；没有同表具备 BU×客户区域×客户编码×金额时，说明限制并用最接近粒度回答，不反复探索 schema。
@@ -110,8 +110,8 @@ WCH 的 NCS 目标医院数与覆盖率
 
 - 数据为合成模拟数据（2025-01 起），不是强生真实业务；不能与 PBI 报表数字直接对比。
 - 金额未做汇率与单位换算；PBI 口径是百万美元。
-- IMS 事实表没有省份、城市；只有 VBP 相关表有省份。
-- IMS BP 只划分到月份 × BU × 产品层级，不能按医院或 SKU 拆分。
+- IMS 事实表本身无省份/城市列；经 dim_hospital 关联可取省份/城市/分级/核心广域（语义层已绑定）。
+- IMS BP 划分到月份 × BU × 产品层级；可按医院（customer_code）聚合得医院级目标，不可按 SKU 拆。
 - NTS 只有 BU 与产品维度，没有医院；实际销售只在 FBP 行。
 - LT 只有 Surgery 整体的月度值（模块 IMS / NTS），不能按 BU、产品、医院拆。
 - 日表只有 BU × 核心/广域，没有医院和产品；日历表未维护节假日。

@@ -41,6 +41,7 @@ export const store = reactive({
   sidebarRefreshAt: '',
   sidebarError: '',
   favoritePending: {},
+  deletePending: {},
   messages: [],
   focusMessageId: '',
   focusRequest: 0,
@@ -139,6 +140,7 @@ function resetSidebar() {
   store.sidebarRefreshAt = ''
   store.sidebarError = ''
   store.favoritePending = {}
+  store.deletePending = {}
 }
 
 export async function restoreSession() {
@@ -424,6 +426,24 @@ export async function setSessionFavorite(id, value) {
     if (row) row.is_favorite = result.is_favorite
     void loadSessions().catch(() => {})
     return result.is_favorite
+  } finally {
+    delete pending[id]
+  }
+}
+
+export async function deleteSession(id) {
+  if (!store.token || !store.chatbotId || store.deletePending[id]) return false
+  const epoch = authEpoch
+  const bot = store.chatbotId
+  const pending = store.deletePending
+  pending[id] = true
+  try {
+    await api.deleteSession(id, bot)
+    if (epoch !== authEpoch || bot !== store.chatbotId || pending !== store.deletePending) return true
+    store.sessions = store.sessions.filter(item => item.id !== id)
+    if (store.sessionId === id) newChat()
+    void loadSessions().catch(() => {})
+    return true
   } finally {
     delete pending[id]
   }

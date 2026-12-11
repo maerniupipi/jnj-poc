@@ -427,6 +427,21 @@ def set_session_favorite(
     return body
 
 
+@router.delete("/chat/sessions/{session_id}", status_code=204)
+def delete_session(
+    session_id: str,
+    request: Request,
+    principal: CurrentPrincipal,
+    database: DbSession,
+    chatbot_id: str = "ddi",
+) -> None:
+    get_chatbot_store(request).require(chatbot_id, principal)
+    if not SqlAlchemyChatRepository(database).delete_session(
+        principal.user_id, chatbot_id, session_id
+    ):
+        raise NotFound("会话不存在")
+
+
 @router.get("/chat/questions", response_model=QuestionPageResponse)
 def list_chat_questions(
     request: Request,

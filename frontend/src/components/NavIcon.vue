@@ -90,6 +90,9 @@ defineProps({
       <path d="M10.8 12h7.6M15.6 8.8 18.8 12l-3.2 3.2" />
     </g>
     <path v-else-if="name === 'star'" d="m12 3.2 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9L6.6 20l1-6.1-4.4-4.3 6.1-.9Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" fill="var(--star-fill, none)" />
+    <g v-else-if="name === 'trash'" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M4.5 6.5h15M9.5 6.5V4.8A1.3 1.3 0 0 1 10.8 3.5h2.4a1.3 1.3 0 0 1 1.3 1.3v1.7M6.3 6.5l.8 12a1.5 1.5 0 0 0 1.5 1.4h6.8a1.5 1.5 0 0 0 1.5-1.4l.8-12M10 10.2v6M14 10.2v6" />
+    </g>
     <g v-else-if="name === 'history'" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
       <path d="M3.6 8.7A8.3 8.3 0 1 1 4 16.4M3.4 4.5v4.7H8M12 7.4v5l3.5 2.1" />
     </g>
