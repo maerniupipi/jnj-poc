@@ -391,7 +391,8 @@
           "expr": "{t}.product_lv2_code",
           "value_map": {
             "BIO": "EN",
-            "WCH": "EU"
+            "WCH": "EU",
+            "ENDO": "ES"
           }
         },
         "ims_bp": {
@@ -963,6 +964,47 @@
           "expr": "{ncs}.customer_priority"
         }
       }
+    },
+    {
+      "id": "city",
+      "label": "城市",
+      "aliases": [
+        "城市名",
+        "city_name"
+      ],
+      "bindings": {
+        "ims_actual": {
+          "expr": "{hospital}.city"
+        }
+      },
+      "description": "经医院主数据取城市；IMS 事实表本身没有城市字段"
+    },
+    {
+      "id": "hospital_level",
+      "label": "医院分级",
+      "values": [
+        {
+          "value": "A"
+        },
+        {
+          "value": "B"
+        },
+        {
+          "value": "C"
+        }
+      ],
+      "aliases": [
+        "医院等级",
+        "level1",
+        "医院级别",
+        "A/B/C"
+      ],
+      "bindings": {
+        "ims_actual": {
+          "expr": "{hospital}.level1"
+        }
+      },
+      "description": "医院分级 A / B / C，来自 dim_hospital.level1"
     }
   ],
   "metrics": [
