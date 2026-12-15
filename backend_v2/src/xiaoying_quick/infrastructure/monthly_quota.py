@@ -1,4 +1,4 @@
-"""Per-account admission shared by workers, API processes and paired laboratories."""
+﻿"""Per-account admission shared by workers, API processes and paired laboratories."""
 
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -12,7 +12,7 @@ from .persistence.models.identity import IdentityUserModel
 from .persistence.models.usage import QuotaHoldModel, QuotaResetModel, UsageEventModel
 from xiaoying_quick.modules.usage.meter import current_attribution
 
-MONTHLY_LIMIT = 10_000_000
+MONTHLY_LIMIT = 100_000_000
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 _factory = None
 _started_at = ContextVar("quota_request_time", default=None)

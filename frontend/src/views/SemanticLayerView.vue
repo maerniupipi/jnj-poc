@@ -334,6 +334,30 @@ function pushRow(target, key, row) {
   if (!Array.isArray(target[key])) target[key] = []
   target[key].push(row)
 }
+function vaRows(dim) {
+  return Object.entries(dim.value_aliases || {})
+}
+function setVaAlias(dim, oldAlias, newAlias) {
+  const va = dim.value_aliases || (dim.value_aliases = {})
+  const canonical = va[oldAlias]
+  delete va[oldAlias]
+  const trimmed = newAlias.trim()
+  if (trimmed) va[trimmed] = canonical
+}
+function setVaValue(dim, alias, value) {
+  const va = dim.value_aliases || (dim.value_aliases = {})
+  if (value.trim()) va[alias] = value.trim()
+  else delete va[alias]
+}
+function addVaRow(dim) {
+  if (!dim.value_aliases) dim.value_aliases = {}
+  let key = '新别名', n = 1
+  while (key in dim.value_aliases) key = `新别名${++n}`
+  dim.value_aliases[key] = ''
+}
+function removeVaRow(dim, alias) {
+  if (dim.value_aliases) delete dim.value_aliases[alias]
+}
 function toggleField(target, key, id) {
   if (!Array.isArray(target[key])) target[key] = []
   toggleIn(target[key], id)
@@ -831,6 +855,20 @@ onBeforeUnmount(() => {
                 </tbody>
               </table>
               <button class="btn-text sl-add" type="button" @click="pushRow(current, 'values', { value: '', label: '' })">＋ 添加取值</button>
+            </fieldset>
+            <fieldset class="sl-group"><legend>值别名 <em>用户常用简称 → 规范名，问答时自动替换（如「华西院」→「四川大学华西医院」）</em></legend>
+              <table class="sl-table sl-edit">
+                <thead><tr><th>别名（用户说法）</th><th>规范名（库里写法）</th><th></th></tr></thead>
+                <tbody>
+                  <tr v-for="(canonical, alias) in current.value_aliases || {}" :key="alias">
+                    <td><input :value="alias" class="mono" aria-label="别名" @change="setVaAlias(current, alias, $event.target.value)" /></td>
+                    <td><input :value="canonical" aria-label="规范名" @change="setVaValue(current, alias, $event.target.value)" /></td>
+                    <td class="sl-row-action"><button class="sl-icon-btn" type="button" aria-label="删除别名" @click="removeVaRow(current, alias)">×</button></td>
+                  </tr>
+                  <tr v-if="!Object.keys(current.value_aliases || {}).length"><td colspan="3" class="muted">暂无值别名</td></tr>
+                </tbody>
+              </table>
+              <button class="btn-text sl-add" type="button" @click="addVaRow(current)">＋ 添加别名</button>
             </fieldset>
             <details :key="formKey" class="sl-advanced" :open="isNewItem">
               <summary>数据绑定 <small>已绑定 {{ bindingRows(current).filter(r => r.binding).length }} 个模型 · 技术配置，一般不用改</small></summary>

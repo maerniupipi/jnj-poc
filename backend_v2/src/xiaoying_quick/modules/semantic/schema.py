@@ -92,6 +92,7 @@ class Dimension:
     description: str = ""
     values: tuple[DimensionValue, ...] = ()
     bindings: Mapping[str, DimensionBinding] = field(default_factory=dict)
+    value_aliases: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -313,6 +314,11 @@ def _parse_dimension(item: Mapping[str, Any], errors: list[str]) -> Dimension:
             expr=_text(binding, "expr"),
             value_map={str(k): str(v) for k, v in value_map.items()},
         )
+    raw_va = item.get("value_aliases") or {}
+    if not isinstance(raw_va, Mapping):
+        errors.append(f"维度 {dimension_id} 的 value_aliases 必须是对象")
+        raw_va = {}
+    value_aliases = {str(k): str(v) for k, v in raw_va.items() if k and v}
     return Dimension(
         id=dimension_id,
         label=_text(item, "label") or dimension_id,
@@ -320,6 +326,7 @@ def _parse_dimension(item: Mapping[str, Any], errors: list[str]) -> Dimension:
         description=_text(item, "description"),
         values=tuple(values),
         bindings=bindings,
+        value_aliases=value_aliases,
     )
 
 

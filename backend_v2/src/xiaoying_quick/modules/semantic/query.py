@@ -266,6 +266,9 @@ def _resolve_value(dimension: Dimension | None, value: str) -> str:
     if dimension is None:
         return value
     key = norm_name(value)
+    for alias, canonical in dimension.value_aliases.items():
+        if key == norm_name(alias):
+            return canonical
     for item in dimension.values:
         if key in {norm_name(n) for n in (item.value, item.label, *item.aliases) if n}:
             return item.value
