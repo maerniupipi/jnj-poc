@@ -82,7 +82,7 @@ def format_sql_review_notice(review: Mapping[str, Any]) -> str:
         return (
             "\n口径审查未通过：SQL 可能缺少已确认约束（"
             + missing
-            + "）。查询行仅供参考，不可作为最终事实，请补条件后重查或换问法重问实验室。"
+            + "）。查询行仅供参考，不可作为最终事实，请补条件后重查或换问法重问 SQL生成智能体。"
             + suffix
         )
     if review.get("uncertain"):

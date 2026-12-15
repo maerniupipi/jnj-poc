@@ -197,7 +197,7 @@ def layer_raw() -> dict[str, Any]:
 
 
 def sqlite_db() -> sqlite3.Connection:
-    conn = sqlite3.connect(":memory:")
+    conn = sqlite3.connect(":memory:", check_same_thread=False)
     conn.executescript(
         """
         CREATE TABLE product (product_code TEXT, line TEXT);

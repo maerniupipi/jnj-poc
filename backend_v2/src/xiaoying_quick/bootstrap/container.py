@@ -74,6 +74,7 @@ from xiaoying_quick.infrastructure.source_db import (
     SqlAlchemyReadOnlyRunner,
 )
 from xiaoying_quick.modules.agent import AgentConfigService
+from xiaoying_quick.modules.chat.contracts import MessageRole
 from xiaoying_quick.modules.chat.service import ChatService
 from xiaoying_quick.modules.context import ContextBroker, RecallPolicy
 from xiaoying_quick.modules.data_sources.contracts import (
@@ -92,6 +93,7 @@ from xiaoying_quick.modules.knowledge.service import (
 from xiaoying_quick.modules.labs import CandidateSQL, LabRequest
 from xiaoying_quick.modules.labs.ports import LabPort
 from xiaoying_quick.modules.models import ModelConfigService
+from xiaoying_quick.modules.runs.contracts import RunRecord
 from xiaoying_quick.modules.runs.service import RunService
 from xiaoying_quick.application.data_scope import resolve_scope, scope_prompt
 from xiaoying_quick.modules.semantic import prompt_catalog
@@ -443,8 +445,16 @@ def build_agent_service(
             + prompt_catalog(semantic_layer[0], version=semantic_layer[1])
         )
     if semantic_enabled:
-        mode_prompt += SEMANTIC_ADDON + "\n" + prompt_catalog(
-            semantic_layer[0], version=semantic_layer[1]
+        from xiaoying_quick.application.semantic_recall import catalog_for_question
+
+        # 全部指标的「id｜名称」常驻；别名、口径、取值只给本次问题召回到的
+        mode_prompt += SEMANTIC_ADDON + "\n" + catalog_for_question(
+            database,
+            app.state.session_factory,
+            settings,
+            semantic_layer,
+            question=str(run_record.question or "") if run_record else "",
+            earlier_questions=_earlier_questions(database, run_record),
         )
         if provider == "bootcamp":
             mode_prompt += (
@@ -767,6 +777,24 @@ def build_semantic_executor(app: FastAPI, database: Session) -> SemanticExecutor
     if azai is not None:
         return SemanticExecutor(execute=azai, dialect="mysql", label="AZAI")
     return None
+
+
+def _earlier_questions(
+    database: Session, run_record: RunRecord | None, *, limit: int = 3
+) -> tuple[str, ...]:
+    """同一会话里此前的用户提问：追问（「那 NTS 呢」）靠它们召回指标。"""
+
+    if run_record is None or not run_record.session_id:
+        return ()
+    messages = SqlAlchemyChatRepository(database).list_messages(run_record.session_id)
+    questions = [
+        message.content.strip()
+        for message in messages
+        if message.role == MessageRole.USER
+        and message.run_id != run_record.id
+        and (message.content or "").strip()
+    ]
+    return tuple(questions[-limit:])
 
 
 def _default_knowledge_document_ids(database: Session) -> list[str]:

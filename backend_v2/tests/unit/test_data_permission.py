@@ -140,7 +140,7 @@ ORG_SCOPE = SemanticScope(grants=(ScopeGrant(rules=(ScopeRule("org", "in", ("101
 
 
 def _executor():
-    db = sqlite3.connect(":memory:")
+    db = sqlite3.connect(":memory:", check_same_thread=False)
     db.executescript(
         "CREATE TABLE sales (ym TEXT, org_id TEXT, amt REAL);"
         "INSERT INTO sales VALUES ('2026-01','10101',100),('2026-01','10201',900);"

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 
 import sqlglot
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
@@ -15,6 +15,7 @@ from xiaoying_quick.bootstrap.container import build_semantic_executor
 from xiaoying_quick.infrastructure.persistence.repositories.semantic import (
     SqlAlchemySemanticLayerRepository,
 )
+from xiaoying_quick.infrastructure.search.semantic_index import index_semantic_revision
 from xiaoying_quick.modules.identity.contracts import AuthenticatedPrincipal, Role
 from xiaoying_quick.modules.semantic import (
     SemanticCompileError,
@@ -165,8 +166,24 @@ def validate(
     return {"report": report.as_dict()}
 
 
+def _index_in_background(
+    background: BackgroundTasks, request: Request, revision: SemanticRevision
+) -> None:
+    """向量索引约二十秒，放到响应之后做；没配向量模型时什么都不做。"""
+
+    background.add_task(
+        index_semantic_revision,
+        request.app.state.session_factory,
+        request.app.state.settings,
+        revision.version,
+        dict(revision.content),
+    )
+
+
 @router.post("/publish")
-def publish(request: Request, database: DbSession, principal: EditorPrincipal):
+def publish(
+    request: Request, background: BackgroundTasks, database: DbSession, principal: EditorPrincipal
+):
     probe, dialect = _probe(request, database)
     try:
         revision = semantic_service(database).publish(
@@ -174,11 +191,18 @@ def publish(request: Request, database: DbSession, principal: EditorPrincipal):
         )
     except SemanticValidationFailed as exc:
         return _validation_error(exc)
+    _index_in_background(background, request, revision)
     return {"item": _detail(revision)}
 
 
 @router.post("/revisions/{version}/rollback")
-def rollback(version: int, request: Request, database: DbSession, principal: EditorPrincipal):
+def rollback(
+    version: int,
+    request: Request,
+    background: BackgroundTasks,
+    database: DbSession,
+    principal: EditorPrincipal,
+):
     probe, dialect = _probe(request, database)
     try:
         revision = semantic_service(database).rollback(
@@ -186,6 +210,7 @@ def rollback(version: int, request: Request, database: DbSession, principal: Edi
         )
     except SemanticValidationFailed as exc:
         return _validation_error(exc)
+    _index_in_background(background, request, revision)
     return {"item": _detail(revision)}
 
 

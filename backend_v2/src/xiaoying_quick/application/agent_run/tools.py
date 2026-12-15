@@ -18,6 +18,7 @@ are reusable across runs and tests.
 
 from __future__ import annotations
 
+import asyncio
 import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
@@ -353,7 +354,9 @@ def build_query_db_tool(    *, query_dependency: str = "query_db", provider: str
             return ToolCallResult(ok=False, output=rejection)
         query = prepared.execute if prepared is not None else context.dependency(query_dependency)
         try:
-            columns, rows, truncated, duration_ms = query(sql, MAX_EXPORT_ROWS)
+            columns, rows, truncated, duration_ms = await asyncio.to_thread(
+                query, sql, MAX_EXPORT_ROWS
+            )
             adapter = getattr(query, "__self__", None)
             if callable(getattr(adapter, "source_for", None)):
                 source.update(adapter.source_for(sql))
@@ -1518,14 +1521,17 @@ def build_lab_query_tool(
             table, notes = _render_rows(columns, rows, truncated, context)
             suffix = f"\n（{'；'.join(notes)}）" if notes else ""
             narrative = str(candidate.get("narrative") or "").strip()
-            header = f"实验室已生成并执行候选 {number}。"
+            header = f"SQL生成智能体已生成并执行候选 {number}。"
             if narrative:
                 header += f"口径：{narrative[:300]}\n"
-            header += (
-                "查询成功，但结果为空（没有匹配的数据）。可尝试放宽条件或更换口径。"
-                if not columns and not rows
-                else f"查询成功，共 {len(rows)} 行，耗时 {duration_ms}ms：\n"
-            )
+            if not rows:
+                header += (
+                    "查询成功，但结果为空（数据源中没有匹配记录）。"
+                    "编码→名称等映射探测不要换问法重试，直接用编码作答并说明名称暂缺；"
+                    "其他查数可放宽条件或更换口径重试一次。\n"
+                )
+            else:
+                header += f"查询成功，共 {len(rows)} 行，耗时 {duration_ms}ms：\n"
             return ToolCallResult(
                 ok=True,
                 output=header + "\n".join(table) + suffix,
@@ -1543,7 +1549,7 @@ def build_lab_query_tool(
         return ToolCallResult(
             ok=False,
             output=(
-                "实验室生成的候选 SQL 都未能执行："
+                "SQL生成智能体给出的候选 SQL 都未能执行："
                 + "；".join(errors)[:800]
                 + "。请换一种问法重试一次 lab_query，仍失败则如实说明，"
                 "不要反复调用。"
@@ -1563,7 +1569,8 @@ def build_lab_query_tool(
             "返回的结果行已执行，可直接作为事实；完整结果用 export_xlsx 导出。"
             "递进的下一跳可设 attach_upstream=true，"
             "由系统把上一跳已执行 SQL 与结果写入实验室上下文。"
-            "失败时换一种问法重试一次即可，不要反复调用。"
+            "失败时换一种问法重试一次即可，不要反复调用；"
+            "结果为空或名称全空时不要换问法重试，直接用编码作答并说明名称暂缺。"
         ),
         parameters={
             "type": "object",

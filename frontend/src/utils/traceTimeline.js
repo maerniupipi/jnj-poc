@@ -29,12 +29,12 @@ export const TOOL_CATALOG = {
     },
   },
   lab_query: {
-    label: '实验室查询',
+    label: 'SQL生成智能体查询',
     description:
-      '一步问实验室并直接执行：取回候选 SQL、校验只读与数据范围后立即执行，返回已执行的 SQL 与数据行。用于维度真值探测与兜底查数。',
+      'SQL生成智能体一步查询并执行：取回候选 SQL、校验只读与数据范围后立即执行，返回已执行的 SQL 与数据行。用于维度真值探测与兜底查数。',
     parameters: {
       question: { type: 'string', description: '原子化问题：单一意图、包含产品/时间/口径等关键要素' },
-      lab_id: { type: 'string', description: '目标实验室' },
+      lab_id: { type: 'string', description: '目标SQL生成智能体' },
       remark: { type: 'string', description: '可选：本次问题的补充备注' },
       attach_upstream: { type: 'boolean', description: '以上一跳已核验结果为过滤条件时为 true' },
     },

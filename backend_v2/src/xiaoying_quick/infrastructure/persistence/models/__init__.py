@@ -45,6 +45,7 @@ from xiaoying_quick.infrastructure.persistence.models.runs import RunEventModel,
 from xiaoying_quick.infrastructure.persistence.models.semantic import SemanticLayerRevisionModel
 from xiaoying_quick.infrastructure.persistence.models.skill_packs import SkillPackModel
 from xiaoying_quick.infrastructure.persistence.models.usage import UsageEventModel
+from xiaoying_quick.infrastructure.persistence.models.vector_index import VectorIndexModel
 
 __all__ = [
     "AgentConfigModel",
@@ -81,5 +82,6 @@ __all__ = [
     "SkillPackModel",
     "SourceLabModel",
     "UsageEventModel",
+    "VectorIndexModel",
     "WorkspaceBrandingModel",
 ]

@@ -54,6 +54,16 @@ _CATALOG_ONLY_DESCRIPTIONS: dict[str, str] = {
 
 }
 
+#: 管理页的展示文案（说明, {参数名: 文字}）：对用户称「SQL生成智能体查询」，
+#: 给模型看的工具描述与参数说明仍沿用「实验室」的说法。
+_DISPLAY_TEXTS: dict[str, tuple[str, dict[str, str]]] = {
+    "lab_query": (
+        "SQL生成智能体一步查询并执行：取回候选 SQL、校验只读与数据范围后立即执行，"
+        "返回已执行的 SQL 与数据行。",
+        {"lab_id": "目标SQL生成智能体"},
+    ),
+}
+
 
 def build_primitive_tools(
     *,
@@ -124,7 +134,8 @@ def public_tool_records(primitives: Mapping[str, ToolSpec]) -> list[dict[str, ob
         spec = primitives.get(meta.name)
         if spec is None and not meta.catalog_only:
             continue
-        description = (
+        display = _DISPLAY_TEXTS.get(meta.name)
+        description = (display[0] if display else "") or (
             spec.description
             if spec is not None
             else _CATALOG_ONLY_DESCRIPTIONS.get(meta.name, meta.label)
@@ -136,12 +147,11 @@ def public_tool_records(primitives: Mapping[str, ToolSpec]) -> list[dict[str, ob
         if isinstance(properties, Mapping):
             for name, schema in properties.items():
                 info = schema if isinstance(schema, Mapping) else {}
+                text = str(info.get("description") or "")
+                if display:
+                    text = display[1].get(name) or text
                 parameters.append(
-                    {
-                        "name": name,
-                        "required": name in required,
-                        "text": str(info.get("description") or ""),
-                    }
+                    {"name": name, "required": name in required, "text": text}
                 )
         records.append(
             {

@@ -16,6 +16,7 @@ from xiaoying_quick.modules.semantic import (
     SemanticLayer,
     SemanticQueryError,
     TimeSpecError,
+    caliber_lines,
     compile_query,
     lab_formulas,
     resolve_query,
@@ -138,10 +139,13 @@ def prepare_semantic_query(
     units = dict(compiled.units)
     windows = "；".join(f"{k}：{v}" for k, v in compiled.time_ranges.items())
     note, public_models = scope_note(data_scope, layer, compiled.models)
+    calibers = caliber_lines(layer, compiled.metrics)
     header = (
         f"语义层 v{version} 编译并直连执行（{executor.label}）。{note}"
         f"指标：{'、'.join(labels.get(m, m) for m in compiled.metrics)}；"
-        f"时间窗口：{windows or '不限'}。比率列为小数。\n"
+        f"时间窗口：{windows or '不限'}。比率列为小数。"
+        # 系统提示只带本次相关指标的口径，这里用到的其他指标补回来，回答才有依据解释数字
+        + (f"口径：{calibers}。\n" if calibers else "\n")
     )
     payload = {
         "semantic": {

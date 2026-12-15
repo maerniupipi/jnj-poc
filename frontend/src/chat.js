@@ -12,7 +12,7 @@ const AGENT_NAME_ALIASES = { '实验室智能体': '子智能体' }
 
 const TOOL_META = {
   ask_lab: { label: '子智能体', tone: 'lab' },
-  lab_query: { label: '实验室查询', tone: 'lab' },
+  lab_query: { label: 'SQL生成智能体查询', tone: 'lab' },
   inspect_schema: { label: '表结构', tone: 'lab' },
   generate_sql: { label: 'SQL生成', tone: 'lab' },
   validate_sql: { label: 'SQL校验', tone: 'lab' },
@@ -132,7 +132,7 @@ function toolSummary(name, args = {}) {
       return `调用子智能体 ${lab}：${args.question || ''}`
     }
     case 'lab_query':
-      return `问实验室并执行：${args.question || ''}`
+      return `SQL生成智能体查询：${args.question || ''}`
     case 'inspect_schema':
       return args.tables?.length ? `读取表结构：${[].concat(args.tables).join('、')}` : '读取已勾选表结构'
     case 'generate_sql':

@@ -11,6 +11,8 @@ import httpx
 from ...modules.knowledge.library import passages, published_documents, ranked_sections
 from ..monthly_quota import QuotaUnavailable, capacity
 from ..persistence.repositories.knowledge import SqlAlchemyKnowledgeRepository
+from .embedding import EmbeddingClient
+from .local_vectors import KNOWLEDGE_SCOPE, LocalVectorIndex
 
 _log = logging.getLogger(__name__)
 
@@ -34,11 +36,20 @@ class BusinessLibrary:
         ]
         chunks = list(passages(docs))
         scores = {}
-        if chunks and self.settings.knowledge_search_url and self.settings.knowledge_embedding_url:
+        if chunks and EmbeddingClient(self.settings).configured:
             try:
                 with capacity(len(query.encode("utf-8")) + 8):
                     with httpx.Client(timeout=httpx.Timeout(12.0, connect=3.0), trust_env=False) as client:
-                        scores = VectorSearch(self.settings, client).search(query, chunks, limit)
+                        if self.settings.knowledge_search_url:
+                            scores = VectorSearch(self.settings, client).search(
+                                query, chunks, limit
+                            )
+                        else:
+                            # 没有外部向量库：向量存在控制库，进程内检索；检索路径上最多补一批
+                            index = LocalVectorIndex(self.session, self.settings, client=client)
+                            texts = {p.key: p.embedding_text for p in chunks}
+                            index.ensure(KNOWLEDGE_SCOPE, texts, max_batches=1)
+                            scores = index.search(KNOWLEDGE_SCOPE, query, texts, top=limit*4)
             except QuotaUnavailable:
                 pass
             except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError) as error:
@@ -75,20 +86,7 @@ class VectorSearch:
         created.raise_for_status()
 
     def embeddings(self, texts, *, query=False):
-        settings = self.settings
-        response = self.client.post(settings.knowledge_embedding_url,
-            headers={"Authorization": "Bearer " + settings.knowledge_embedding_key.get_secret_value()},
-            json={"model": settings.knowledge_embedding_model, "input": texts, "dimensions": settings.knowledge_embedding_dimensions})
-        response.raise_for_status()
-        payload = response.json()
-        points = sorted(payload["data"], key=lambda point: point["index"])
-        if [point["index"] for point in points] != list(range(len(texts))) or any(
-                len(point["embedding"]) != settings.knowledge_embedding_dimensions for point in points):
-            raise ValueError("Unexpected knowledge embedding shape")
-        if query and payload.get("usage"):
-            from ...modules.usage import record_llm_usage
-            record_llm_usage(purpose="knowledge.search", model_id=settings.knowledge_embedding_model, usage=payload["usage"])
-        return [point["embedding"] for point in points]
+        return EmbeddingClient(self.settings).embeddings(texts, self.client, query=query)
 
     def index_missing(self, chunks, max_batches=None):
         self.ensure_index()
@@ -131,13 +129,18 @@ class VectorSearch:
 
 
 def index_published_document(factory, settings, doc_id):
-    if not settings.knowledge_search_url or not settings.knowledge_embedding_url:
+    if not EmbeddingClient(settings).configured:
         return
     try:
         with factory() as session:
             document = BusinessLibrary(session, settings).documents().get(doc_id)
         if document and not document.reference:
-            with httpx.Client(timeout=20.0, trust_env=False) as client:
-                VectorSearch(settings, client).index_missing(list(passages([document])))
+            if settings.knowledge_search_url:
+                with httpx.Client(timeout=20.0, trust_env=False) as client:
+                    VectorSearch(settings, client).index_missing(list(passages([document])))
+            else:
+                with factory() as session:
+                    texts = {p.key: p.embedding_text for p in passages([document])}
+                    LocalVectorIndex(session, settings).ensure(KNOWLEDGE_SCOPE, texts)
     except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError) as error:
         _log.warning("Knowledge indexing deferred (%s)", type(error).__name__)

@@ -101,6 +101,18 @@
           "agg": "sum",
           "expr": "{t}.amount",
           "filter": "{t}.product_code IN ('1962', '1963', '2082', '2083')"
+        },
+        {
+          "id": "ae_new_qty",
+          "agg": "sum",
+          "expr": "{t}.quantity_ea",
+          "filter": "{t}.product_code IN (SELECT product_code FROM dim_product WHERE lv5_code IN ('EN202305014','EN202505001'))"
+        },
+        {
+          "id": "ae_all_qty",
+          "agg": "sum",
+          "expr": "{t}.quantity_ea",
+          "filter": "{t}.product_code IN (SELECT product_code FROM dim_product WHERE lv5_code IN ('EN202305014','EN202505001','EN202505002','EN202305009','EN202305012','EN202305008'))"
         }
       ]
     },
@@ -180,6 +192,11 @@
           "agg": "sum",
           "expr": "{t}.qty",
           "filter": "{t}.bp_type = 'FBP'"
+        },
+        {
+          "id": "nts_qty_ly",
+          "agg": "sum",
+          "expr": "{t}.nts_qty_ly"
         }
       ]
     },
@@ -302,6 +319,16 @@
           "id": "workdays",
           "agg": "sum",
           "expr": "CASE WHEN {t}.is_weekend = 'False' THEN 1 ELSE 0 END"
+        },
+        {
+          "id": "workdays_ytd",
+          "agg": "max",
+          "expr": "{t}.workding_days_ytd"
+        },
+        {
+          "id": "workdays_year",
+          "agg": "max",
+          "expr": "{t}.workding_days_year"
         }
       ],
       "public": true
@@ -1002,6 +1029,62 @@
         }
       },
       "description": "医院分级 A / B / C，来自 dim_hospital.level1"
+    },
+    {
+      "id": "vbp_product_group",
+      "label": "VBP 产品分组",
+      "aliases": [
+        "Product Group",
+        "产品组",
+        "VBP 分组"
+      ],
+      "values": [
+        {
+          "value": "SFX",
+          "label": "SFX（STRATAFIX）"
+        },
+        {
+          "value": "SAS",
+          "label": "SAS（可吸收缝线）"
+        },
+        {
+          "value": "CV",
+          "label": "CV（不可吸收缝线）"
+        },
+        {
+          "value": "Harmonic",
+          "label": "Harmonic（超声刀）"
+        },
+        {
+          "value": "Ligation",
+          "label": "Ligation（结扎夹）"
+        },
+        {
+          "value": "Endo Cutter",
+          "label": "Endo Cutter（腔镜吻合器）"
+        },
+        {
+          "value": "ENDO RELOAD",
+          "label": "ENDO RELOAD（钉仓）"
+        },
+        {
+          "value": "SURGICEL FAMILY",
+          "label": "SURGICEL FAMILY（止血纱）"
+        },
+        {
+          "value": "INTERCEED",
+          "label": "INTERCEED（防粘连）"
+        },
+        {
+          "value": "Surgiflo",
+          "label": "Surgiflo（止血流体）"
+        }
+      ],
+      "bindings": {
+        "ims_actual": {
+          "expr": "{t}.vbp_product_group"
+        }
+      }
     }
   ],
   "metrics": [
@@ -1020,7 +1103,11 @@
         "销售额",
         "业绩",
         "卖了多少钱",
-        "实际销售"
+        "实际销售",
+        "IMS_Act",
+        "IMS 实际销售额",
+        "实际销售额",
+        "IMS actual"
       ],
       "description": "SUM(amount)，默认不扣退货；「销售」未加说明时指它"
     },
@@ -1051,7 +1138,10 @@
         "BP",
         "预算",
         "计划",
-        "目标"
+        "目标",
+        "IMS_BP",
+        "IMS 计划",
+        "计划销售额"
       ],
       "description": "SUM(bp_amount)；只能按月份 × BU 聚合，不能按医院或产品拆"
     },
@@ -1078,7 +1168,10 @@
         "IMS 完成率",
         "达成率",
         "完成率",
-        "达成"
+        "达成",
+        "IMS_Achi%",
+        "IMS achievement",
+        "计划达成"
       ],
       "description": "IMS 实际 ÷ IMS BP，同窗口同范围；≥100% 达标"
     },
@@ -1093,7 +1186,11 @@
         "全年达成",
         "全年达成率",
         "全年进度",
-        "Progress%"
+        "Progress%",
+        "IMS Annual Goal Achi%",
+        "IMS_Annual Goal Achi%",
+        "全年预算达成",
+        "Annual Goal"
       ],
       "description": "YTD IMS 实际 ÷ 当年全年 IMS BP；time 用 ytd"
     },
@@ -1109,7 +1206,11 @@
         "IMS 增长",
         "同比",
         "增长率",
-        "YoY"
+        "YoY",
+        "IMS_Gro%",
+        "IMS 增长率",
+        "同比增长",
+        "增速"
       ],
       "description": "(当期 − 去年同期) ÷ 去年同期"
     },
@@ -1123,7 +1224,9 @@
         "IMS Price Change%",
         "价格影响",
         "价差",
-        "价格变化"
+        "价格变化",
+        "IMS_Price Change%",
+        "Price Change"
       ],
       "description": "先按 SKU 汇总：Σ((本期金额÷本期EA − 去年金额÷去年EA) × 去年EA) ÷ Σ去年金额；EA≤0 的 SKU 记 0",
       "dimensions": [
@@ -1148,7 +1251,10 @@
         "扣价增长",
         "量增长",
         "销量增长",
-        "财务口径增长"
+        "财务口径增长",
+        "IMS_Vol Gro%",
+        "Vol Gro%",
+        "量增长率"
       ],
       "description": "IMS Gro% − IMS 价格变化"
     },
@@ -1165,7 +1271,11 @@
         "NTS 销售",
         "出货金额",
         "出货",
-        "Sell-In"
+        "Sell-In",
+        "NTS_Act",
+        "NTS 实际销售额",
+        "NTS 销售额",
+        "NTS actual"
       ],
       "description": "SUM(nts_amt)，限 bp_type='FBP'"
     },
@@ -1190,7 +1300,8 @@
         "NTS Plan",
         "NTS BP",
         "NTS 目标",
-        "FBP"
+        "FBP",
+        "NTS 计划"
       ],
       "description": "SUM(nts_bp_amt)，限 bp_type='FBP'"
     },
@@ -1204,7 +1315,8 @@
       "aliases": [
         "NTS LT",
         "NTS 预测",
-        "NTS Latest Thinking"
+        "NTS Latest Thinking",
+        "NTS 最新预测"
       ],
       "description": "SUM(nts_bp_amt)，限 bp_type='LT'"
     },
@@ -1233,7 +1345,10 @@
       "aliases": [
         "NTS Achi%",
         "NTS 达成率",
-        "NTS 完成"
+        "NTS 完成",
+        "NTS_Achi%",
+        "NTS 完成率",
+        "NTS achievement"
       ],
       "description": "NTS 实际 ÷ NTS Plan（均为 FBP）"
     },
@@ -1246,7 +1361,10 @@
       "aliases": [
         "NTS Gro%",
         "NTS 同比",
-        "NTS 增长"
+        "NTS 增长",
+        "NTS_Gro%",
+        "NTS 增长率",
+        "NTS 增速"
       ],
       "description": "(SUM(nts_amt) − SUM(nts_amt_ly)) ÷ SUM(nts_amt_ly)，限 FBP"
     },
@@ -1261,7 +1379,11 @@
         "VBP Act",
         "VBP 销售",
         "集采销售",
-        "联盟销售"
+        "联盟销售",
+        "VBP_Act",
+        "VBP 实际销售额",
+        "VBP 销售额",
+        "VBP actual"
       ],
       "description": "IMS 实际中 vbp_or_nonvbp='VBP' 的部分，可按 VBP 标的拆"
     },
@@ -1286,7 +1408,9 @@
         "VBP BP",
         "VBP Plan",
         "VBP 目标",
-        "集采计划"
+        "集采计划",
+        "VBP_BP",
+        "VBP 计划"
       ],
       "description": "补录表 SUM(CAST(jjmc_bp_value))，jjmc_bp_typename='IMS' 且 VBP"
     },
@@ -1299,7 +1423,9 @@
       "aliases": [
         "VBP Achi%",
         "VBP 达成率",
-        "集采达成"
+        "集采达成",
+        "VBP_Achi%",
+        "VBP achievement"
       ],
       "description": "VBP 实际 ÷ VBP Plan，同窗口"
     },
@@ -1311,7 +1437,10 @@
       "expr": "({vbp_act} - {vbp_act_ly}) / NULLIF({vbp_act_ly}, 0)",
       "aliases": [
         "VBP Gro%",
-        "VBP 同比"
+        "VBP 同比",
+        "VBP_Gro%",
+        "VBP 增长率",
+        "VBP 增速"
       ],
       "description": "同 IMS Gro%，限 VBP"
     },
@@ -1327,7 +1456,8 @@
         "差异",
         "vs Plan",
         "未达成金额",
-        "IMS 缺口"
+        "IMS 缺口",
+        "IMS Gap"
       ],
       "description": "IMS 实际 − IMS BP；负数表示未达标"
     },
@@ -1339,14 +1469,15 @@
       "expr": "{nts_act} - {nts_plan}",
       "aliases": [
         "NTS 缺口",
-        "NTS 差异"
+        "NTS 差异",
+        "NTS Gap"
       ],
       "description": "NTS 实际 − NTS Plan"
     },
     {
       "id": "hospitals_with_sales",
       "type": "simple",
-      "label": "医院家数",
+      "label": "# HSPs_IMS by Seg",
       "unit": "count",
       "model": "ims_actual",
       "measure": "hospitals_with_sales",
@@ -1354,7 +1485,10 @@
         "HSP 数",
         "医院数",
         "有销售的医院",
-        "覆盖医院"
+        "覆盖医院",
+        "医院家数",
+        "# HSPs",
+        "hospitals with sales"
       ],
       "description": "窗口内 IMS 实际 > 0 的医院数（XX）；通常 time 用 ytd"
     },
@@ -1368,20 +1502,25 @@
       "time_scope": "full_year",
       "aliases": [
         "有计划的医院数",
-        "医院家数分母"
+        "医院家数分母",
+        "有 BP 的医院数",
+        "hospitals with BP"
       ],
       "description": "当年 IMS BP ≠ 0 的医院数（YY）"
     },
     {
       "id": "growth_hospitals",
       "type": "template",
-      "label": "增长医院数",
+      "label": "# of growing (Vol Gro%) accounts",
       "unit": "count",
       "model": "ims_actual",
       "aliases": [
         "增长账户",
         "增长医院",
-        "Vol Gro% 大于 0 的医院"
+        "Vol Gro% 大于 0 的医院",
+        "增长医院数",
+        "growing accounts",
+        "增长的医院"
       ],
       "description": "医院级 Vol Gro% > 0 计 1 家（去年同期 ≤ 0 而本期 > 0 也计 1）；通常 time 用 qtd",
       "dimensions": [
@@ -1404,7 +1543,8 @@
         "执行月数",
         "VBP 执行第几个月",
         "标期月数",
-        "Cycle Month"
+        "Cycle Month",
+        "Cycle Month_Act"
       ],
       "description": "从执行日期所在月到统计月（最新月）的月数 + 1，上限 12；按维度汇总取最大值；Non-VBP 不适用",
       "dimensions": [
@@ -1420,14 +1560,17 @@
     {
       "id": "contract_fulfill_rate",
       "type": "template",
-      "label": "签约完成率",
+      "label": "Contract Fulfill%",
       "unit": "ratio",
       "model": "vbp_contract",
       "aliases": [
         "Contract Fulfill%",
         "契约履行率",
         "VBP 完成率",
-        "签约完成"
+        "签约完成",
+        "Contract Fulfill",
+        "签约完成率",
+        "contract fulfillment"
       ],
       "description": "医院 × 产品层面 最新月 vbp_qty_addup ÷ contract_qty，再按维度取平均（不同 SKU 的签约量不互相调剂）",
       "dimensions": [
@@ -1443,21 +1586,23 @@
     {
       "id": "ims_lt_achi",
       "type": "derived",
-      "label": "对预测达成",
+      "label": "Progress vs LT",
       "unit": "ratio",
       "expr": "{ims_act} / NULLIF({ims_lt}, 0)",
       "aliases": [
         "Progress vs LT",
         "LT 达成",
         "对 LT 进度",
-        "预测达成"
+        "预测达成",
+        "对预测达成",
+        "IMS LT achievement"
       ],
       "description": "IMS 实际 ÷ IMS LT；LT 只有 Surgery 整体月度值"
     },
     {
       "id": "ims_projection",
       "type": "template",
-      "label": "预计销售额",
+      "label": "Project Monthly Sales",
       "unit": "amount",
       "model": "daily",
       "aliases": [
@@ -1465,7 +1610,9 @@
         "IMS Projection",
         "月末预测",
         "全月预测",
-        "预计全月"
+        "预计全月",
+        "预计销售额",
+        "projection"
       ],
       "description": "MTD 日表金额 ÷ MTD 工作日进度（日历 is_weekend='False'）；time 用 mtd + 日期",
       "dimensions": [
@@ -1477,27 +1624,33 @@
     {
       "id": "ims_mtd_daily",
       "type": "simple",
-      "label": "日表销售额",
+      "label": "IMS/NTS_Value",
       "unit": "amount",
       "model": "daily",
       "measure": "amount",
       "aliases": [
         "MTD 销售额",
         "日表金额",
-        "按天销售额"
+        "按天销售额",
+        "当日销售额",
+        "某天销售",
+        "日表销售额",
+        "IMS daily",
+        "daily sales"
       ],
-      "description": "日表 SUM(amount)；按天趋势用维度 month 以外的日期请改用 start/end"
+      "description": "日表 SUM(amount)，时间粒度为天；用户问到具体某一天（如 2025/1/1）的销售额时用本指标，time 写 {start: 'YYYY-MM-DD', end: 'YYYY-MM-DD'}。只有 BU × 核心/广域，没有医院和产品。"
     },
     {
       "id": "ly_mtd_progress",
       "type": "template",
-      "label": "历史同期进度",
+      "label": "MTD Historical Progress",
       "unit": "ratio",
       "model": "daily",
       "aliases": [
         "MTD Historical Progress",
         "去年同期 MTD 进度",
-        "历史同期进度"
+        "历史同期进度",
+        "historical progress"
       ],
       "description": "去年同月截至同日金额 ÷ 去年同月全月金额（日表）",
       "dimensions": [
@@ -1509,7 +1662,7 @@
     {
       "id": "ncs_target_hospitals",
       "type": "simple",
-      "label": "NCS 目标医院数",
+      "label": "# of Target Hospitals",
       "unit": "count",
       "model": "ncs_target",
       "measure": "target_hospitals",
@@ -1518,65 +1671,83 @@
         "目标医院",
         "NCS 医院数",
         "Annual Goal",
-        "非临目标"
+        "非临目标",
+        "目标医院数",
+        "NCS 目标医院数"
       ],
-      "description": "cfg_customer_ncs_tag COUNT(DISTINCT customer_code)，按 slt_bu"
+      "description": "BU 维护的需要进行非临拜访的目标医院家数；对应 Excel #28"
     },
     {
       "id": "ncs_visited_hospitals",
       "type": "simple",
-      "label": "NCS 覆盖医院数",
+      "label": "# of Hospitals Visited YTD",
       "unit": "count",
       "model": "sfe_events",
       "measure": "visited_targets",
       "aliases": [
-        "已拜访目标医院",
+        "拜访医院数",
+        "完成拜访的医院",
+        "临床拜访医院",
+        "已拜访医院数",
+        "拜访覆盖医院",
         "Visited YTD",
-        "完成非临拜访的医院"
+        "完成非临拜访的医院",
+        "已拜访目标医院",
+        "NCS 覆盖医院数",
+        "覆盖医院数",
+        "完成拜访的医院家数"
       ],
-      "description": "目标医院中窗口内有「非临科内会」或「拜访」事件的医院数；通常 time 用 ytd"
+      "description": "仅限 NCS 目标清单（cfg_customer_ncs_tag，约 18 家）内的医院，统计 ncs_visit_tag2='Y' 的非临拜访（非临科室会+非临专业拜访），YTD 去重医院数。注意：虽然 Excel 中文名写「临床拜访」，实际是非临口径，且仅限目标清单。用户问「全量医院中完成拜访的」或「XX医院中拜访过的」且不限于 NCS 目标时，不要用本指标，改用 compose 关联 sfe_event_detail_surgery（event_type='拜访'）。"
     },
     {
       "id": "ncs_coverage",
       "type": "derived",
-      "label": "NCS 覆盖率",
+      "label": "NCS Coverage% YTD",
       "unit": "ratio",
       "expr": "{ncs_visited_hospitals} / NULLIF({ncs_target_hospitals}, 0)",
       "aliases": [
         "Coverage%",
         "非临覆盖率",
         "目标医院覆盖",
-        "覆盖率"
+        "覆盖率",
+        "NCS 覆盖率",
+        "拜访覆盖率"
       ],
-      "description": "NCS 覆盖医院数 ÷ NCS 目标医院数"
+      "description": "YTD 目标医院拜访覆盖率 = 已拜访医院数 / 目标医院数；对应 Excel #31"
     },
     {
       "id": "ncs_dept_meetings",
       "type": "simple",
-      "label": "科内会次数",
+      "label": "# of Dept. Meetings YTD",
       "unit": "count",
       "model": "sfe_events",
       "measure": "dept_meetings",
       "aliases": [
+        "科内会次数",
         "Dept. meeting 频次",
         "NCS 次数",
         "科室会次数",
-        "科内会"
+        "科内会",
+        "非临科内会次数",
+        "拜访次数"
       ],
-      "description": "目标医院 event_type='非临科内会' 的事件数"
+      "description": "NCS 目标医院的非临科内会次数（YTD），仅计 event_title='非临科内会' 且 ncs_visit_tag1='Y'。对应 Excel #32。全量拜访事件次数请用 compose 查 sfe_event_detail_surgery。"
     },
     {
       "id": "sfx_penetration",
       "type": "derived",
-      "label": "SFX 渗透率",
+      "label": "Penetration% (SFX)",
       "unit": "ratio",
       "expr": "{sfx_qty} / NULLIF({sfx_sas_qty}, 0)",
       "aliases": [
         "Penetration%",
         "渗透率",
-        "缝线渗透率"
+        "缝线渗透率",
+        "Penetration% (SFX)",
+        "SFX 渗透率",
+        "SFX penetration"
       ],
-      "description": "缝线 SFX 的 SUM(quantity_ea) ÷ (SFX + SAS) 的 SUM(quantity_ea)；数量口径"
+      "description": "SFX 渗透率 = SFX Vol / (SFX + SAS) Vol"
     },
     {
       "id": "sfx_qty",
@@ -1601,15 +1772,20 @@
     {
       "id": "snow_adv_penetration",
       "type": "derived",
-      "label": "进阶速即纱渗透率",
+      "label": "Penetration% (Advanced SURGICEL (M/L))",
       "unit": "ratio",
       "expr": "{snow_adv_qty} / NULLIF({snow_all_qty}, 0)",
       "aliases": [
+        "Advanced SURGICEL",
+        "Advanced SURGICEL (M/L)",
+        "Penetration% (Advanced SURGICEL)",
+        "进阶速即纱渗透率",
         "速即纱渗透率",
+        "SNOW 渗透率",
         "进阶速即纱",
-        "SNOW 渗透率"
+        "Penetration% (Advanced SURGICEL (M/L))"
       ],
-      "description": "(1962+1963+2082+2083) ÷ (1961+2081+1962+1963+2082+2083) 的 SUM(quantity_ea)"
+      "description": "Advanced SURGICEL (M/L) 产品的渗透率 = (1962+1963+2082+2083) Vol / (1961+2081+1962+1963+2082+2083) Vol"
     },
     {
       "id": "snow_adv_qty",
@@ -1644,7 +1820,9 @@
         "Vol",
         "EA",
         "盒数",
-        "IMS 数量"
+        "IMS 数量",
+        "IMS 销量",
+        "quantity"
       ],
       "description": "SUM(quantity_ea)；与 NTS 的 qty 分开统计"
     },
@@ -1656,7 +1834,9 @@
       "model": "ims_actual",
       "measure": "qty_ea_ly",
       "aliases": [
-        "去年同期销量"
+        "去年同期销量",
+        "IMS 去年销量",
+        "LY quantity"
       ],
       "description": "SUM(ly_quantity_ea)"
     },
@@ -1669,7 +1849,9 @@
       "measure": "nts_qty",
       "aliases": [
         "NTS 数量",
-        "出货数量"
+        "出货数量",
+        "NTS 销量",
+        "NTS quantity"
       ],
       "description": "SUM(qty)，限 FBP"
     },
@@ -1698,7 +1880,9 @@
       "aliases": [
         "VBP 上年BP",
         "各省上年BP",
-        "VBP 上一年全年BP"
+        "VBP 上一年全年BP",
+        "VBP 上年全年BP",
+        "prior year BP"
       ],
       "description": "ads_vbp_execution_date 的 ims_bp（上一年全年 BP），按 VBP 标的 × 省；无月度时间列"
     },
@@ -1712,7 +1896,10 @@
       "aliases": [
         "渗透率目标",
         "Penetration BP",
-        "渗透率 BP"
+        "渗透率 BP",
+        "渗透率 BP 目标",
+        "Penetration Target",
+        "penetration target"
       ],
       "description": "surgery_sales_kpi_bp_template 中 KPI=Penetration 的目标值（CAST 字符串）；供渗透率对目标达成使用，库内仅 2026 年少量记录"
     },
@@ -1726,23 +1913,240 @@
         "VBP 缺口",
         "VBP 差异",
         "vs VBP BP",
-        "VBP 未达成金额"
+        "VBP 未达成金额",
+        "VBP Gap"
       ],
       "description": "VBP 实际 − VBP 计划；负数表示未达标；可按 VBP 标的 × 省份拆"
     },
     {
       "id": "snow_adv_act",
       "type": "simple",
-      "label": "进阶速即纱销售额",
+      "label": "Advanced SURGICEL Act",
       "unit": "amount",
       "model": "ims_actual",
       "measure": "snow_adv_amount",
       "aliases": [
         "Advanced SURGICEL 销售额",
         "进阶速即纱销售",
-        "Advanced SURGICEL"
+        "Advanced SURGICEL",
+        "进阶速即纱销售额",
+        "Advanced SURGICEL Act"
       ],
-      "description": "1962/1963/2082/2083 的 SUM(amount)；可按省份/医院拆（经 dim_hospital）"
+      "description": "进阶速即纱销售额（SKU 1962/1963/2082/2083 的 IMS 金额）"
+    },
+    {
+      "id": "nts_price_change",
+      "type": "template",
+      "label": "NTS Price Change%",
+      "unit": "ratio",
+      "model": "nts",
+      "aliases": [
+        "NTS Price Change%",
+        "NTS 价差",
+        "NTS 价格影响",
+        "NTS_Price Change%",
+        "NTS 价格变化"
+      ],
+      "description": "NTS 同比价格变化（自由聚合）：按 SKU 计算 (本期单价-同期单价)*同期数量 之和 / 同期金额",
+      "dimensions": [
+        "bu",
+        "product_line"
+      ],
+      "sql": "SELECT {{dims_outer}}SUM(CASE WHEN qty <= 0 OR ly_qty <= 0 THEN 0 ELSE (amt / qty - ly_amt / ly_qty) * ly_qty END) / NULLIF(SUM(ly_amt), 0) AS `nts_price_change` FROM (SELECT {{dims_select}}{t}.product_code, SUM({t}.nts_amt) AS amt, SUM({t}.nts_qty) AS qty, SUM({t}.nts_amt_ly) AS ly_amt, SUM({t}.nts_qty_ly) AS ly_qty FROM ads_nts_gts_bp_surgery_monthly {t} WHERE {t}.year_month BETWEEN {{time_start}} AND {{time_end}} {{filters}} GROUP BY {{dims_group}}{t}.product_code) sku {{group_by_outer}}"
+    },
+    {
+      "id": "nts_vol_growth",
+      "type": "derived",
+      "label": "NTS Vol Gro%",
+      "unit": "ratio",
+      "expr": "{nts_yoy} - {nts_price_change}",
+      "aliases": [
+        "NTS Vol Gro%",
+        "NTS 扣价增长",
+        "NTS 量增长",
+        "NTS_Vol Gro%"
+      ],
+      "description": "NTS 量增长率（除去价格影响）。NTS 增长率除去价格影响 = NTS Gro% - NTS Price Change%"
+    },
+    {
+      "id": "vbp_price_change",
+      "type": "template",
+      "label": "VBP Price Change%",
+      "unit": "ratio",
+      "model": "ims_actual",
+      "hidden": true,
+      "aliases": [],
+      "description": "VBP 价格变化。VBP 部分的价格变化（同 IMS 公式，限 VBP）",
+      "dimensions": [
+        "bu",
+        "product_line",
+        "vbp_batch",
+        "province"
+      ],
+      "sql": "SELECT {{dims_outer}}SUM(CASE WHEN qty <= 0 OR ly_qty <= 0 THEN 0 ELSE (amt / qty - ly_amt / ly_qty) * ly_qty END) / NULLIF(SUM(ly_amt), 0) AS `vbp_price_change` FROM (SELECT {{dims_select}}{t}.product_code, SUM({t}.amount) AS amt, SUM({t}.quantity_ea) AS qty, SUM({t}.ly_amount) AS ly_amt, SUM({t}.ly_quantity_ea) AS ly_qty FROM ads_ims_surgery_summary {t} WHERE {t}.year_month BETWEEN {{time_start}} AND {{time_end}} AND {t}.vbp_flag = 'VBP' {{filters}} GROUP BY {{dims_group}}{t}.product_code) sku {{group_by_outer}}"
+    },
+    {
+      "id": "vbp_vol_growth",
+      "type": "derived",
+      "label": "VBP Vol Gro%",
+      "unit": "ratio",
+      "expr": "{vbp_yoy} - {vbp_price_change}",
+      "aliases": [
+        "VBP Vol Gro%",
+        "VBP 扣价增长",
+        "VBP 量增长",
+        "集采量增长",
+        "VBP_Vol Gro%"
+      ],
+      "description": "VBP 量增长率（除去价格影响）。VBP 增长率除去价格影响 = VBP Gro% - VBP Price Change%"
+    },
+    {
+      "id": "ncs_coverage_plan",
+      "type": "template",
+      "label": "Coverage% YTD Plan",
+      "unit": "ratio",
+      "model": "calendar",
+      "aliases": [
+        "Coverage% Plan",
+        "NCS 目标进度",
+        "覆盖率目标",
+        "工作日进度",
+        "Coverage% YTD Plan",
+        "Coverage%_YTD Plan"
+      ],
+      "description": "NCS 覆盖率目标（YTD 工作日 / 全年工作日）。YTD 工作日 / 全年工作日，即按时间进度应达成的覆盖率",
+      "dimensions": [],
+      "sql": "SELECT MAX({t}.workding_days_ytd) / NULLIF(MAX({t}.workding_days_year), 0) AS `ncs_coverage_plan` FROM vw_comm_dim_comm_calendar {t} WHERE {t}.date BETWEEN {{time_start}} AND {{time_end}} {{filters}}"
+    },
+    {
+      "id": "ims_gro_consol",
+      "type": "template",
+      "label": "IMS Gro% (Consol)",
+      "unit": "ratio",
+      "model": "ims_actual",
+      "aliases": [
+        "IMS Gro% consol",
+        "合并后增长",
+        "Distributor Consol Gro%",
+        "IMS Gro% (Consol)",
+        "经销商合并增长",
+        "Distributor Consol",
+        "consol growth"
+      ],
+      "description": "经销商合并前后 IMS 增长率。经销商合并后 3 个月 IMS 均值 vs 合并前 3 个月 IMS 均值的增长率；需要 dim_consol_list 维表（consol_month）",
+      "dimensions": [
+        "province",
+        "bu"
+      ],
+      "sql": "SELECT {{dims_outer}}(SUM(CASE WHEN {t}.year_month BETWEEN DATE_FORMAT(DATE_ADD(c.consol_month, INTERVAL 3 MONTH), '%Y-%m') AND DATE_FORMAT(DATE_ADD(c.consol_month, INTERVAL 5 MONTH), '%Y-%m') THEN {t}.amount END) / 3.0 - SUM(CASE WHEN {t}.year_month BETWEEN DATE_FORMAT(DATE_SUB(c.consol_month, INTERVAL 3 MONTH), '%Y-%m') AND DATE_FORMAT(DATE_SUB(c.consol_month, INTERVAL 1 MONTH), '%Y-%m') THEN {t}.amount END) / 3.0) / NULLIF(SUM(CASE WHEN {t}.year_month BETWEEN DATE_FORMAT(DATE_SUB(c.consol_month, INTERVAL 3 MONTH), '%Y-%m') AND DATE_FORMAT(DATE_SUB(c.consol_month, INTERVAL 1 MONTH), '%Y-%m') THEN {t}.amount END) / 3.0, 0) AS `ims_gro_consol` FROM ads_ims_surgery_summary {t} JOIN dim_consol_list c ON c.customer_code = {t}.customer_code WHERE {{filters}} {{group_by_outer}}"
+    },
+    {
+      "id": "vol_growth_rolling12",
+      "type": "template",
+      "label": "Vol Gro% vs Core",
+      "unit": "ratio",
+      "model": "ims_actual",
+      "aliases": [
+        "Vol Gro% vs Core",
+        "Rolling 12M Vol Gro%",
+        "滚动量增长",
+        "滚动 12 月量增长",
+        "Rolling 12M",
+        "rolling vol growth"
+      ],
+      "description": "滚动 12 月量增长率。截至锚定月往前推 12 个月的量增长率（同 ims_vol_growth 公式，窗口为 rolling 12m）；通常配合 region_type=Core 使用",
+      "dimensions": [
+        "bu",
+        "product_line",
+        "province",
+        "region_type",
+        "vbp_flag"
+      ],
+      "sql": "SELECT {{dims_outer}}SUM(CASE WHEN qty <= 0 OR ly_qty <= 0 THEN 0 ELSE (amt / qty - ly_amt / ly_qty) * ly_qty END) / NULLIF(SUM(ly_amt), 0) AS `vol_growth_rolling12` FROM (SELECT {{dims_select}}{t}.product_code, SUM({t}.amount) AS amt, SUM({t}.quantity_ea) AS qty, SUM({t}.ly_amount) AS ly_amt, SUM({t}.ly_quantity_ea) AS ly_qty FROM ads_ims_surgery_summary {t} WHERE {t}.year_month BETWEEN DATE_FORMAT(DATE_SUB(STR_TO_DATE(CONCAT({{time_end}}, '-01'), '%Y-%m-%d'), INTERVAL 11 MONTH), '%Y-%m') AND {{time_end}} {{filters}} GROUP BY {{dims_group}}{t}.product_code) sku {{group_by_outer}}"
+    },
+    {
+      "id": "ae_penetration",
+      "type": "derived",
+      "label": "Penetration% (HD1000i & HAR1100)",
+      "unit": "ratio",
+      "expr": "{ae_new_qty} / NULLIF({ae_all_qty}, 0)",
+      "aliases": [
+        "Penetration% HD1000i",
+        "HD1000i & HAR1100 渗透率",
+        "Endo 渗透率",
+        "能量渗透率",
+        "Penetration% (HD1000i & HAR1100)",
+        "HD1000i",
+        "HAR1100",
+        "能量器械渗透率"
+      ],
+      "description": "能量器械渗透率。(HD1000i + HAR1100) 销量 / 全部能量器械销量（含 ACE+7、HAR7s、HAR500、ACE+&ACE E）"
+    },
+    {
+      "id": "ae_new_qty",
+      "type": "simple",
+      "label": "AE New Qty",
+      "unit": "quantity",
+      "model": "ims_actual",
+      "measure": "ae_new_qty",
+      "hidden": true,
+      "aliases": [],
+      "description": "新一代能量销量（HD1000i + HAR1100）"
+    },
+    {
+      "id": "ae_all_qty",
+      "type": "simple",
+      "label": "AE All Qty",
+      "unit": "quantity",
+      "model": "ims_actual",
+      "measure": "ae_all_qty",
+      "hidden": true,
+      "aliases": [],
+      "description": "全部能量器械销量"
+    },
+    {
+      "id": "vol_index",
+      "type": "template",
+      "label": "Vol Index",
+      "unit": "ratio",
+      "model": "ims_actual",
+      "aliases": [
+        "Vol Index",
+        "VBP 量指数",
+        "执行量指数",
+        "量指数",
+        "volume index"
+      ],
+      "description": "VBP 执行量指数。VBP 执行后月均销量 / 上年月均销量；按省份取执行日期，需要 ads_vbp_execution_date 表",
+      "dimensions": [
+        "province",
+        "bu",
+        "vbp_batch"
+      ],
+      "sql": "SELECT {{dims_outer}}SUM(CASE WHEN {t}.year_month >= DATE_FORMAT(e.execution_date, '%Y-%m') THEN {t}.quantity_ea END) / NULLIF(COUNT(DISTINCT CASE WHEN {t}.year_month >= DATE_FORMAT(e.execution_date, '%Y-%m') THEN {t}.year_month END), 0) / NULLIF(SUM(CASE WHEN {t}.year_month BETWEEN CONCAT(YEAR(e.execution_date)-1, '-01') AND CONCAT(YEAR(e.execution_date)-1, '-12') THEN {t}.quantity_ea END) / 12.0, 0) AS `vol_index` FROM ads_ims_surgery_summary {t} JOIN ads_vbp_execution_date e ON e.province_name_en = {t}.province_name_en WHERE {t}.vbp_flag = 'VBP' {{filters}} {{group_by_outer}}"
+    },
+    {
+      "id": "act_cycle_to_date",
+      "type": "template",
+      "label": "Act (cycle to date)",
+      "unit": "amount",
+      "model": "ims_actual",
+      "aliases": [
+        "Act cycle to date",
+        "Cycle to Date",
+        "执行累计",
+        "VBP 累计销售",
+        "Act (cycle to date)",
+        "执行累计销售额"
+      ],
+      "description": "VBP 执行累计销售额。从 VBP 执行开始月到所选月份期间的累计 IMS 销售额（限 VBP）",
+      "dimensions": [
+        "province",
+        "bu",
+        "vbp_batch",
+        "hospital"
+      ],
+      "sql": "SELECT {{dims_outer}}SUM({t}.amount) AS `act_cycle_to_date` FROM ads_ims_surgery_summary {t} JOIN ads_vbp_execution_date e ON e.province_name_en = {t}.province_name_en WHERE {t}.vbp_flag = 'VBP' AND {t}.year_month >= DATE_FORMAT(e.execution_date, '%Y-%m') AND {t}.year_month <= {{time_end}} {{filters}} {{group_by_outer}}"
     }
   ]
 }

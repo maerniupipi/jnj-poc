@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import math
 from collections import Counter, defaultdict
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import cached_property
@@ -126,7 +127,7 @@ class Passage:
         return self.document.filename + "\n" + self.heading + "\n" + self.text
 
 
-def passages(documents):
+def passages(documents: Iterable[Document]) -> Iterator[Passage]:
     for document in documents:
         for index, (title, body) in enumerate(document.sections):
             body = body.strip()

@@ -40,7 +40,7 @@ TOOL_METAS: tuple[ToolMeta, ...] = (
     ToolMeta("ask_lab", "子智能体", "lab"),
     ToolMeta("inspect_schema", "表结构", "lab"),
     ToolMeta("generate_sql", "SQL生成", "lab"),
-    ToolMeta("lab_query", "实验室查询", "lab"),
+    ToolMeta("lab_query", "SQL生成智能体查询", "lab"),
     ToolMeta("validate_sql", "SQL校验", "lab"),
     ToolMeta("query_db", "数据库查询", "data", configurable=True),
     ToolMeta("inspect_workbook", "工作簿检查", "data"),

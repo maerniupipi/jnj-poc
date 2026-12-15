@@ -42,12 +42,12 @@ export const TOOLS = [
   },
   {
     name: 'lab_query',
-    label: '实验室查询',
+    label: 'SQL生成智能体查询',
     group: 'lab',
-    description: '一步问实验室并直接执行：取回候选 SQL、校验只读与数据范围后立即执行，返回已执行的 SQL 与数据行。',
+    description: 'SQL生成智能体一步查询并执行：取回候选 SQL、校验只读与数据范围后立即执行，返回已执行的 SQL 与数据行。',
     parameters: [
       { name: 'question', required: true, text: '原子化问题：单一意图，含产品 / 时间 / 口径' },
-      { name: 'lab_id', required: true, text: '目标实验室：actual' },
+      { name: 'lab_id', required: true, text: '目标SQL生成智能体：actual' },
       { name: 'remark', required: false, text: '可选补充备注' },
       { name: 'attach_upstream', required: false, text: '以上一跳已核验结果为过滤条件时为 true' },
     ],

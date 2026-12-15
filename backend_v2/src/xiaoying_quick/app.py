@@ -105,9 +105,11 @@ from xiaoying_quick.infrastructure.persistence.session import (
     build_session_factory,
     session_scope,
 )
+from xiaoying_quick.infrastructure.search.embedding import EmbeddingClient
 from xiaoying_quick.infrastructure.search.knowledge_seed import (
     seed_published_knowledge,
 )
+from xiaoying_quick.infrastructure.search.semantic_index import warm_vectors
 from xiaoying_quick.infrastructure.secrets.fernet_store import LocalFernetSecretStore
 from xiaoying_quick.infrastructure.source_db.sqlalchemy_adapter import (
     SqlAlchemyConnectionProbe,
@@ -191,6 +193,7 @@ def create_app(
             except Exception:
                 # 种子坏了不能挡启动：语义层缺席时问答退回原链路
                 _LOGGER.warning("semantic layer seed failed", exc_info=True)
+            _start_vector_warmup(runtime_session_factory, runtime_settings)
             try:
                 _seed_env_model(
                     runtime_settings,
@@ -494,6 +497,23 @@ def _seed_semantic_layer(session_factory: SessionFactory, knowledge_root: Path) 
         )
     if revision is not None:
         _LOGGER.info("semantic layer seeded from %s as v%s", seeds[0].name, revision.version)
+
+
+def _start_vector_warmup(session_factory: SessionFactory, settings: Settings) -> None:
+    """向量索引放后台建（约二十秒），不拖慢启动；没配向量模型时什么都不做。"""
+
+    if not EmbeddingClient(settings).configured:
+        return
+    threading.Thread(
+        target=_warm_vectors, args=(session_factory, settings), name="vector-warmup", daemon=True
+    ).start()
+
+
+def _warm_vectors(session_factory: SessionFactory, settings: Settings) -> None:
+    try:
+        warm_vectors(session_factory, settings)
+    except Exception:
+        _LOGGER.warning("vector warm-up failed; indexes will be built lazily", exc_info=True)
 
 
 def _seed_and_warm_knowledge(

@@ -80,7 +80,7 @@ def test_executes_first_candidate_and_returns_rows() -> None:
     assert result.payload["rows"] == [["模拟医院37"]]
     assert result.payload["candidate_no"] == 1
     assert result.payload["lab_session_id"] == "lab-sess-1"
-    assert "实验室已生成并执行候选 1" in result.output
+    assert "SQL生成智能体已生成并执行候选 1" in result.output
     assert "按医院主数据取名称" in result.output
     assert "customer_name\n模拟医院37" in result.output
 
