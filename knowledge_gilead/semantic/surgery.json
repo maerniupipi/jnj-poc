@@ -2031,7 +2031,7 @@
         "bu",
         "product_line"
       ],
-      "sql": "SELECT {{dims_outer}}SUM(CASE WHEN qty <= 0 OR ly_qty <= 0 THEN 0 ELSE (amt / qty - ly_amt / ly_qty) * ly_qty END) / NULLIF(SUM(ly_amt), 0) AS `nts_price_change` FROM (SELECT {{dims_select}}{t}.product_code, SUM({t}.nts_amt) AS amt, SUM({t}.nts_qty) AS qty, SUM({t}.nts_amt_ly) AS ly_amt, SUM({t}.nts_qty_ly) AS ly_qty FROM ads_nts_gts_bp_surgery_monthly {t} WHERE {t}.year_month BETWEEN {{time_start}} AND {{time_end}} {{filters}} GROUP BY {{dims_group}}{t}.product_code) sku {{group_by_outer}}"
+      "sql": "SELECT {{dims_outer}}SUM(CASE WHEN qty <= 0 OR ly_qty <= 0 THEN 0 ELSE (amt / qty - ly_amt / ly_qty) * ly_qty END) / NULLIF(SUM(ly_amt), 0) AS `nts_price_change` FROM (SELECT {{dims_select}}{{t}}.product_code, SUM({{t}}.nts_amt) AS amt, SUM({{t}}.nts_qty) AS qty, SUM({{t}}.nts_amt_ly) AS ly_amt, SUM({{t}}.nts_qty_ly) AS ly_qty FROM ads_nts_gts_bp_surgery_monthly {{t}} WHERE {{t}}.year_month BETWEEN {{time_start}} AND {{time_end}} {{filters}} GROUP BY {{dims_group}}{{t}}.product_code) sku {{group_by_outer}}"
     },
     {
       "id": "nts_vol_growth",
@@ -2062,7 +2062,7 @@
         "vbp_batch",
         "province"
       ],
-      "sql": "SELECT {{dims_outer}}SUM(CASE WHEN qty <= 0 OR ly_qty <= 0 THEN 0 ELSE (amt / qty - ly_amt / ly_qty) * ly_qty END) / NULLIF(SUM(ly_amt), 0) AS `vbp_price_change` FROM (SELECT {{dims_select}}{t}.product_code, SUM({t}.amount) AS amt, SUM({t}.quantity_ea) AS qty, SUM({t}.ly_amount) AS ly_amt, SUM({t}.ly_quantity_ea) AS ly_qty FROM ads_ims_surgery_summary {t} WHERE {t}.year_month BETWEEN {{time_start}} AND {{time_end}} AND {t}.vbp_flag = 'VBP' {{filters}} GROUP BY {{dims_group}}{t}.product_code) sku {{group_by_outer}}"
+      "sql": "SELECT {{dims_outer}}SUM(CASE WHEN qty <= 0 OR ly_qty <= 0 THEN 0 ELSE (amt / qty - ly_amt / ly_qty) * ly_qty END) / NULLIF(SUM(ly_amt), 0) AS `vbp_price_change` FROM (SELECT {{dims_select}}{{t}}.product_code, SUM({{t}}.amount) AS amt, SUM({{t}}.quantity_ea) AS qty, SUM({{t}}.ly_amount) AS ly_amt, SUM({{t}}.ly_quantity_ea) AS ly_qty FROM ads_ims_surgery_summary {{t}} WHERE {{t}}.year_month BETWEEN {{time_start}} AND {{time_end}} AND {{t}}.vbp_or_nonvbp = 'VBP' {{filters}} GROUP BY {{dims_group}}{{t}}.product_code) sku {{group_by_outer}}"
     },
     {
       "id": "vbp_vol_growth",
@@ -2095,7 +2095,7 @@
       ],
       "description": "NCS 覆盖率目标（YTD 工作日 / 全年工作日）。YTD 工作日 / 全年工作日，即按时间进度应达成的覆盖率",
       "dimensions": [],
-      "sql": "SELECT MAX({t}.workding_days_ytd) / NULLIF(MAX({t}.workding_days_year), 0) AS `ncs_coverage_plan` FROM vw_comm_dim_comm_calendar {t} WHERE {t}.date BETWEEN {{time_start}} AND {{time_end}} {{filters}}"
+      "sql": "SELECT MAX({{t}}.workding_days_ytd) / NULLIF(MAX({{t}}.workding_days_year), 0) AS `ncs_coverage_plan` FROM vw_comm_dim_comm_calendar {{t}} WHERE {{t}}.date BETWEEN {{time_start}} AND {{time_end}} {{filters}}"
     },
     {
       "id": "ims_gro_consol",
@@ -2117,7 +2117,7 @@
         "province",
         "bu"
       ],
-      "sql": "SELECT {{dims_outer}}(SUM(CASE WHEN {t}.year_month BETWEEN DATE_FORMAT(DATE_ADD(c.consol_month, INTERVAL 3 MONTH), '%Y-%m') AND DATE_FORMAT(DATE_ADD(c.consol_month, INTERVAL 5 MONTH), '%Y-%m') THEN {t}.amount END) / 3.0 - SUM(CASE WHEN {t}.year_month BETWEEN DATE_FORMAT(DATE_SUB(c.consol_month, INTERVAL 3 MONTH), '%Y-%m') AND DATE_FORMAT(DATE_SUB(c.consol_month, INTERVAL 1 MONTH), '%Y-%m') THEN {t}.amount END) / 3.0) / NULLIF(SUM(CASE WHEN {t}.year_month BETWEEN DATE_FORMAT(DATE_SUB(c.consol_month, INTERVAL 3 MONTH), '%Y-%m') AND DATE_FORMAT(DATE_SUB(c.consol_month, INTERVAL 1 MONTH), '%Y-%m') THEN {t}.amount END) / 3.0, 0) AS `ims_gro_consol` FROM ads_ims_surgery_summary {t} JOIN dim_consol_list c ON c.customer_code = {t}.customer_code WHERE {{filters}} {{group_by_outer}}"
+      "sql": "SELECT {{dims_outer}}(SUM(CASE WHEN {{t}}.year_month BETWEEN DATE_FORMAT(DATE_ADD(c.consol_month, INTERVAL 3 MONTH), '%Y-%m') AND DATE_FORMAT(DATE_ADD(c.consol_month, INTERVAL 5 MONTH), '%Y-%m') THEN {{t}}.amount END) / 3.0 - SUM(CASE WHEN {{t}}.year_month BETWEEN DATE_FORMAT(DATE_SUB(c.consol_month, INTERVAL 3 MONTH), '%Y-%m') AND DATE_FORMAT(DATE_SUB(c.consol_month, INTERVAL 1 MONTH), '%Y-%m') THEN {{t}}.amount END) / 3.0) / NULLIF(SUM(CASE WHEN {{t}}.year_month BETWEEN DATE_FORMAT(DATE_SUB(c.consol_month, INTERVAL 3 MONTH), '%Y-%m') AND DATE_FORMAT(DATE_SUB(c.consol_month, INTERVAL 1 MONTH), '%Y-%m') THEN {{t}}.amount END) / 3.0, 0) AS `ims_gro_consol` FROM ads_ims_surgery_summary {{t}} JOIN dim_consol_list c ON c.customer_code = {{t}}.customer_code WHERE {{filters}} {{group_by_outer}}"
     },
     {
       "id": "vol_growth_rolling12",
@@ -2141,7 +2141,7 @@
         "region_type",
         "vbp_flag"
       ],
-      "sql": "SELECT {{dims_outer}}SUM(CASE WHEN qty <= 0 OR ly_qty <= 0 THEN 0 ELSE (amt / qty - ly_amt / ly_qty) * ly_qty END) / NULLIF(SUM(ly_amt), 0) AS `vol_growth_rolling12` FROM (SELECT {{dims_select}}{t}.product_code, SUM({t}.amount) AS amt, SUM({t}.quantity_ea) AS qty, SUM({t}.ly_amount) AS ly_amt, SUM({t}.ly_quantity_ea) AS ly_qty FROM ads_ims_surgery_summary {t} WHERE {t}.year_month BETWEEN DATE_FORMAT(DATE_SUB(STR_TO_DATE(CONCAT({{time_end}}, '-01'), '%Y-%m-%d'), INTERVAL 11 MONTH), '%Y-%m') AND {{time_end}} {{filters}} GROUP BY {{dims_group}}{t}.product_code) sku {{group_by_outer}}"
+      "sql": "SELECT {{dims_outer}}SUM(CASE WHEN qty <= 0 OR ly_qty <= 0 THEN 0 ELSE (amt / qty - ly_amt / ly_qty) * ly_qty END) / NULLIF(SUM(ly_amt), 0) AS `vol_growth_rolling12` FROM (SELECT {{dims_select}}{{t}}.product_code, SUM({{t}}.amount) AS amt, SUM({{t}}.quantity_ea) AS qty, SUM({{t}}.ly_amount) AS ly_amt, SUM({{t}}.ly_quantity_ea) AS ly_qty FROM ads_ims_surgery_summary {{t}} WHERE {{t}}.year_month BETWEEN DATE_FORMAT(DATE_SUB(STR_TO_DATE(CONCAT({{time_end}}, '-01'), '%Y-%m-%d'), INTERVAL 11 MONTH), '%Y-%m') AND {{time_end}} {{filters}} GROUP BY {{dims_group}}{{t}}.product_code) sku {{group_by_outer}}"
     },
     {
       "id": "ae_penetration",
@@ -2202,7 +2202,7 @@
         "bu",
         "vbp_batch"
       ],
-      "sql": "SELECT {{dims_outer}}SUM(CASE WHEN {t}.year_month >= DATE_FORMAT(e.execution_date, '%Y-%m') THEN {t}.quantity_ea END) / NULLIF(COUNT(DISTINCT CASE WHEN {t}.year_month >= DATE_FORMAT(e.execution_date, '%Y-%m') THEN {t}.year_month END), 0) / NULLIF(SUM(CASE WHEN {t}.year_month BETWEEN CONCAT(YEAR(e.execution_date)-1, '-01') AND CONCAT(YEAR(e.execution_date)-1, '-12') THEN {t}.quantity_ea END) / 12.0, 0) AS `vol_index` FROM ads_ims_surgery_summary {t} JOIN ads_vbp_execution_date e ON e.province_name_en = {t}.province_name_en WHERE {t}.vbp_flag = 'VBP' {{filters}} {{group_by_outer}}"
+      "sql": "SELECT {{dims_outer}}SUM(CASE WHEN sku.ym >= sku.exec_ym THEN sku.qty END) / NULLIF(COUNT(DISTINCT CASE WHEN sku.ym >= sku.exec_ym THEN sku.ym END), 0) / NULLIF(SUM(CASE WHEN sku.ym BETWEEN sku.ly_start AND sku.ly_end THEN sku.qty END) / 12.0, 0) AS `vol_index` FROM (SELECT {{dims_select}}{{t}}.quantity_ea AS qty, {{t}}.year_month AS ym, DATE_FORMAT(e.estimated_execution_date, '%Y-%m') AS exec_ym, CONCAT(YEAR(e.estimated_execution_date)-1, '-01') AS ly_start, CONCAT(YEAR(e.estimated_execution_date)-1, '-12') AS ly_end FROM ads_ims_surgery_summary {{t}} {{joins}} JOIN ads_vbp_execution_date e ON e.province_en = (SELECT h.province_en FROM dim_hospital h WHERE h.customer_code = {{t}}.customer_code LIMIT 1) WHERE {{t}}.vbp_or_nonvbp = 'VBP' AND {{t}}.year_month <= {{time_end}} {{filters}}) sku {{group_by_outer}}"
     },
     {
       "id": "act_cycle_to_date",
@@ -2225,7 +2225,7 @@
         "vbp_batch",
         "hospital"
       ],
-      "sql": "SELECT {{dims_outer}}SUM({t}.amount) AS `act_cycle_to_date` FROM ads_ims_surgery_summary {t} JOIN ads_vbp_execution_date e ON e.province_name_en = {t}.province_name_en WHERE {t}.vbp_flag = 'VBP' AND {t}.year_month >= DATE_FORMAT(e.execution_date, '%Y-%m') AND {t}.year_month <= {{time_end}} {{filters}} {{group_by_outer}}"
+      "sql": "SELECT {{dims_outer}}SUM(sku.amt) AS `act_cycle_to_date` FROM (SELECT {{dims_select}}{{t}}.amount AS amt FROM ads_ims_surgery_summary {{t}} {{joins}} JOIN ads_vbp_execution_date e ON e.province_en = (SELECT h.province_en FROM dim_hospital h WHERE h.customer_code = {{t}}.customer_code LIMIT 1) WHERE {{t}}.vbp_or_nonvbp = 'VBP' AND {{t}}.year_month >= DATE_FORMAT(e.estimated_execution_date, '%Y-%m') AND {{t}}.year_month <= {{time_end}} {{filters}}) sku {{group_by_outer}}"
     }
   ]
 }
