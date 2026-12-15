@@ -841,7 +841,7 @@ onBeforeUnmount(() => {
               <label class="field"><span>别名 <em>问答里这些说法都能识别，逗号或顿号分隔</em></span><input :value="joinAliases(current.aliases)" @change="setList(current, 'aliases', $event.target.value)" /></label>
               <label class="field"><span>说明</span><textarea v-model="current.description" rows="2"></textarea></label>
             </fieldset>
-            <fieldset class="sl-group"><legend>取值列表 <em>业务枚举值；问答里写中文名或别名也能识别</em></legend>
+            <fieldset class="sl-group"><legend>取值列表 <em>可只列常用的，不必穷举；别名没有就留空</em></legend>
               <table class="sl-table sl-edit">
                 <thead><tr><th>库里的写法</th><th>显示名</th><th>别名</th><th></th></tr></thead>
                 <tbody>
@@ -851,25 +851,12 @@ onBeforeUnmount(() => {
                     <td><input :value="joinAliases(v.aliases)" aria-label="取值别名" @change="setList(v, 'aliases', $event.target.value)" /></td>
                     <td class="sl-row-action"><button class="sl-icon-btn" type="button" aria-label="删除取值" @click="current.values.splice(i, 1)">×</button></td>
                   </tr>
-                  <tr v-if="!(current.values || []).length"><td colspan="4" class="muted">开放取值，未列举</td></tr>
+                  <tr v-if="!(current.values || []).length"><td colspan="4" class="muted">未列举（可只加常用的，不必穷举所有值）</td></tr>
                 </tbody>
               </table>
               <button class="btn-text sl-add" type="button" @click="pushRow(current, 'values', { value: '', label: '' })">＋ 添加取值</button>
             </fieldset>
-            <fieldset v-if="!(current.values || []).length" class="sl-group"><legend>值别名 <em>用户常用简称 → 规范名，问答时自动替换（如「华西院」→「四川大学华西医院」）</em></legend>
-              <table class="sl-table sl-edit">
-                <thead><tr><th>别名（用户说法）</th><th>规范名（库里写法）</th><th></th></tr></thead>
-                <tbody>
-                  <tr v-for="(canonical, alias) in current.value_aliases || {}" :key="alias">
-                    <td><input :value="alias" class="mono" aria-label="别名" @change="setVaAlias(current, alias, $event.target.value)" /></td>
-                    <td><input :value="canonical" aria-label="规范名" @change="setVaValue(current, alias, $event.target.value)" /></td>
-                    <td class="sl-row-action"><button class="sl-icon-btn" type="button" aria-label="删除别名" @click="removeVaRow(current, alias)">×</button></td>
-                  </tr>
-                  <tr v-if="!Object.keys(current.value_aliases || {}).length"><td colspan="3" class="muted">暂无值别名</td></tr>
-                </tbody>
-              </table>
-              <button class="btn-text sl-add" type="button" @click="addVaRow(current)">＋ 添加别名</button>
-            </fieldset>
+            
             <details :key="formKey" class="sl-advanced" :open="isNewItem">
               <summary>数据绑定 <small>已绑定 {{ bindingRows(current).filter(r => r.binding).length }} 个模型 · 技术配置，一般不用改</small></summary>
               <p class="muted sl-advanced-hint">每张表上这个维度对应哪一列。表达式留空 = 这张表不能按它拆；值映射每行「业务值=表上值」，用于不同表写法不一致的情况。</p>
