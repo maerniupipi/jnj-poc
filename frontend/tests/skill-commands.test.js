@@ -4,7 +4,9 @@ import {commandParts, skillMatches, wantsSessionSkill} from '../src/utils/skillC
 
 test('input supports fullwidth slash, the DDI report alias and a question after the name', () => {
   assert.deepEqual(commandParts('／DDI报告 复盘上月销售'), {name:'DDI报告', question:'复盘上月销售'})
-  assert.ok(skillMatches({name:'强生中国销售业绩分析报告', id:'ddi_sales_report'}, 'ddi报告'))
+  assert.ok(skillMatches({name:'IMS 业绩分析报告', id:'ddi_sales_report'}, 'ims报告'))
+  // 旧叫法照样能搜到
+  assert.ok(skillMatches({name:'IMS 业绩分析报告', id:'ddi_sales_report'}, 'ddi报告'))
   assert.equal(commandParts('同比/环比'), null)
 })
 test('natural skill commands preserve ordinary business questions', () => {

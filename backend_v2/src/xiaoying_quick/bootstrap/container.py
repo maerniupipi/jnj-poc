@@ -572,9 +572,16 @@ def build_agent_service(
 
             raise ValidationFailed("所选分析模板已停用，请重新选择")
         mode_prompt += f"\n\n## 本次使用的分析模板 · {selected.name}\n{selected.prompt}"
+        # 语义层可用时数据库问题先走语义层，和问数主流程一致；否则沿用实验室生成 SQL
+        database_step = (
+            "数据库的原子问题优先用 query_db(semantic=...) / query_db(compose=...)，"
+            "语义层覆盖不到的再由 SQL 子智能体生成 SQL；"
+            if semantic_enabled
+            else "数据库的每个原子问题先由 SQL 子智能体生成 SQL，再组合、校验、执行；"
+        )
         mode_prompt += (
             "\n分析模板只描述方法。按本次提问、当前授权和已绑定来源重新查数。"
-            "数据库的每个原子问题先由 SQL 子智能体生成 SQL，再组合、校验、执行；"
+            + database_step +
             "召回子智能体只解释术语和取值。工作簿仅使用本次可访问的文件。"
             "模板中的旧结论、执行标识和 SQL 不可作为本次证据。"
         )

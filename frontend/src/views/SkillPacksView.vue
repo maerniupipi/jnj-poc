@@ -89,7 +89,7 @@ async function generateReport() {
     dialog.value = false
     await router.push({name:'chat'})
     void sendQuestion(ddiReportQuestion(), {mode:'normal', skillPackId:DDI_REPORT_SKILL})
-  } catch (e) { showToast(e.message || '无法打开 DDI 报告') }
+  } catch (e) { showToast(e.message || '无法打开 IMS 报告') }
   finally { saving.value = false }
 }
 </script>
@@ -151,7 +151,7 @@ async function generateReport() {
         </div>
         <footer class="skill-editor-footer">
           <button class="btn-g" type="button" :disabled="saving" @click="dialog = false">关闭</button>
-          <button type="button" class="btn-p" :disabled="saving" @click="generateReport">生成 DDI 报告</button>
+          <button type="button" class="btn-p" :disabled="saving" @click="generateReport">生成 IMS 报告</button>
         </footer>
       </div>
       <form v-else class="skill-form" @submit.prevent="save">

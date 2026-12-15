@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,10 +17,26 @@ from xiaoying_quick.shared.errors import Conflict, NotFound, ValidationFailed
 from xiaoying_quick.shared.ids import new_id
 
 DDI_REPORT_SKILL_ID = "ddi_sales_report"
+REPORT_NAME = "IMS 业绩分析报告"
+REPORT_BLURB = (
+    "按 IMS 业绩分析模板核验实际、计划与同比，下钻 BU、产品线、省份和医院，"
+    "结合日表看本月进度与下期跟进。"
+)
+# 吉利德时期的 DDI 报告默认内容：库里还是这些、没被管理员改过时，启动时升级成 IMS 版。
+# 模板按去掉首尾空白后的 sha256 前 16 位比对，覆盖历史上出现过的每个版本
+_LEGACY_REPORT_PROMPTS = frozenset({"b4d4daa104134505", "d3d2e12c0e609278"})
+_LEGACY_REPORT_NAMES = frozenset({"吉利德销售业绩分析报告", "强生中国销售业绩分析报告"})
+_LEGACY_REPORT_BLURBS = frozenset({
+    "按销售业绩报告模板分析已结算销售、增长与缺口、DDI 日纯销和下期跟进。",
+})
 
 
 def read_pack_template(folder: str) -> str:
     return (Path(__file__).parent / "templates" / folder / "SKILL.md").read_text(encoding="utf-8")
+
+
+def _prompt_digest(prompt: str) -> str:
+    return hashlib.sha256(prompt.strip().encode("utf-8")).hexdigest()[:16]
 
 
 class SkillPackService:
@@ -34,20 +51,40 @@ class SkillPackService:
                 raise
 
     def ensure_seeded(self) -> None:
-        if self._repository.get(DDI_REPORT_SKILL_ID) is not None:
+        existing = self._repository.get(DDI_REPORT_SKILL_ID)
+        if existing is not None:
+            self._upgrade_legacy_report(existing)
             return
         now = datetime.now(timezone.utc)
         self._add_seed(
             SkillPackRecord(
                 id=DDI_REPORT_SKILL_ID,
-                name="强生中国销售业绩分析报告",
+                name=REPORT_NAME,
                 type=SkillPackType.DATA_INSIGHT,
                 prompt=read_pack_template("ddi-sales-report"),
-                blurb="按销售业绩报告模板分析已结算销售、增长与缺口、DDI 日纯销和下期跟进。",
+                blurb=REPORT_BLURB,
                 status=SkillPackStatus.ACTIVE,
                 created_by=None,
                 created_at=now,
                 updated_at=now,
+            )
+        )
+
+    def _upgrade_legacy_report(self, record: SkillPackRecord) -> None:
+        """旧 DDI 模板查的是吉利德的表，强生的库里没有。
+
+        只升级管理员没改过的部分，改过的原样保留。
+        """
+
+        if _prompt_digest(record.prompt) not in _LEGACY_REPORT_PROMPTS:
+            return
+        self._repository.save(
+            replace(
+                record,
+                prompt=read_pack_template("ddi-sales-report"),
+                name=REPORT_NAME if record.name in _LEGACY_REPORT_NAMES else record.name,
+                blurb=REPORT_BLURB if record.blurb in _LEGACY_REPORT_BLURBS else record.blurb,
+                updated_at=datetime.now(timezone.utc),
             )
         )
 

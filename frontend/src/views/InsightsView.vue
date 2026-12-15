@@ -13,7 +13,7 @@ const loading = ref(true)
 const error = ref('')
 const generating = ref(false)
 
-const description = computed(() => report.value?.blurb || '按强生中国销售业绩分析模板，自动核验核心指标并生成图文交互报告。')
+const description = computed(() => report.value?.blurb || '按 IMS 业绩分析模板，自动核验核心指标并生成图文交互报告。')
 
 async function loadReport() {
   loading.value = true
@@ -21,9 +21,9 @@ async function loadReport() {
   try {
     const result = await api.mountableInsightSkillPacks('ddi')
     report.value = result.items?.find(item => item.id === DDI_REPORT_SKILL && item.visibility === 'system') || null
-    if (!report.value) error.value = 'DDI 数据洞察暂未启用，请联系管理员。'
+    if (!report.value) error.value = 'IMS 数据洞察暂未启用，请联系管理员。'
   } catch (e) {
-    error.value = e.message || 'DDI 数据洞察加载失败'
+    error.value = e.message || 'IMS 数据洞察加载失败'
   } finally {
     loading.value = false
   }
@@ -39,7 +39,7 @@ async function generateReport() {
     await router.push({ name: 'chat' })
     void sendQuestion(ddiReportQuestion(), { mode: 'normal', skillPackId: DDI_REPORT_SKILL })
   } catch (e) {
-    showToast(e.message || '无法生成 DDI 报告')
+    showToast(e.message || '无法生成 IMS 报告')
   } finally {
     generating.value = false
   }
@@ -51,25 +51,25 @@ onMounted(loadReport)
 <template>
   <main class="insights-page">
     <header class="insights-head">
-      <p>DDI 数据洞察</p>
-      <h1>DDI 销售业绩分析报告</h1>
+      <p>IMS 数据洞察</p>
+      <h1>IMS 业绩分析报告</h1>
       <span>基于当前账号可见范围和最近已结算月份，自动完成指标核验、异常下钻与图文报告生成。</span>
     </header>
 
-    <section class="report-card" aria-label="DDI 销售报告">
+    <section class="report-card" aria-label="IMS 业绩分析报告">
       <div class="report-mark" aria-hidden="true"><NavIcon name="chart" /></div>
       <div class="report-copy">
-        <strong>{{ report?.name || 'DDI 销售报告' }}</strong>
+        <strong>{{ report?.name || 'IMS 业绩分析报告' }}</strong>
         <p>{{ description }}</p>
         <ul>
-          <li>核验累计纯销、目标达成和终端构成等核心指标</li>
-          <li>对异常指标按区域、品牌、渠道等维度逐步下钻</li>
-          <li>生成可交互图表、结论、证据和待验证事项</li>
+          <li>核验 IMS 实际、计划达成、同比与全年进度等核心指标</li>
+          <li>对增长和缺口按 BU、产品线、省份、医院逐级下钻</li>
+          <li>结合日表看本月进度与月末预计，生成图表、结论和跟进事项</li>
         </ul>
       </div>
       <div class="report-action">
         <button v-if="!loading && report" type="button" class="btn-p" :disabled="generating" @click="generateReport">
-          {{ generating ? '正在打开问数…' : '生成 DDI 报告' }}
+          {{ generating ? '正在打开问数…' : '生成 IMS 报告' }}
         </button>
         <button v-else-if="error" type="button" class="btn-g" @click="loadReport">重新加载</button>
         <span v-else>正在加载…</span>

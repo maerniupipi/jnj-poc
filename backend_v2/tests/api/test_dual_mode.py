@@ -100,3 +100,23 @@ def test_admin_creates_each_source_type_and_personal_file_overrides_only_its_own
     assert client.put(endpoint, json=body | {"workbook_ids": [private]}, headers=admin).status_code == 422
     assert client.delete("/api/v2/chatbots/combined/workbooks/" + private, headers=alice).status_code == 204
     assert [book["id"] for book in books_for(alice)] == [shared]
+
+
+def test_old_default_database_bot_name_becomes_wen_shu_assistant(tmp_path):
+    import json
+    import sqlite3
+
+    path = tmp_path / "chatbots.sqlite3"
+    assert ChatbotStore(path, mode="dual").get("ddi")["name"] == "问数助手"
+    # 模拟已部署环境：库里还是旧默认名
+    def rename(name):
+        with sqlite3.connect(path) as db:
+            db.execute("UPDATE chatbots SET body=? WHERE id='ddi'", (json.dumps(body | {"name": name}),))
+
+    with sqlite3.connect(path) as db:
+        body = json.loads(db.execute("SELECT body FROM chatbots WHERE id='ddi'").fetchone()[0])
+    rename("实验室问数助手")
+    assert ChatbotStore(path, mode="dual").get("ddi")["name"] == "问数助手"
+    # 管理员改过的名字保留
+    rename("华东问数")
+    assert ChatbotStore(path, mode="dual").get("ddi")["name"] == "华东问数"

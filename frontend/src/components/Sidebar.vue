@@ -96,7 +96,7 @@ async function selectSession(id) {
     <template v-else>
       <nav class="product-links" aria-label="业务功能">
         <router-link to="/chat" :class="{ on: route.name === 'chat' }"><NavIcon name="chat" /><span>智能问数</span></router-link>
-        <router-link to="/insights" :class="{ on: route.name === 'insights' }"><NavIcon name="grid" /><span>DDI 数据洞察</span></router-link>
+        <router-link to="/insights" :class="{ on: route.name === 'insights' }"><NavIcon name="grid" /><span>IMS 数据洞察</span></router-link>
       </nav>
       <template v-if="route.name === 'chat'">
         <button class="start-chat" type="button" title="新对话" aria-label="新对话" :disabled="!store.token || !store.chatbotId" @click="newChat"><NavIcon name="plus" /><span>新对话</span></button>

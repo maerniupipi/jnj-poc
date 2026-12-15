@@ -68,8 +68,64 @@ def test_seed_catalog_contains_only_the_sales_performance_report() -> None:
     service.ensure_seeded()
     packs = service.list_packs()
     assert [(pack.id, pack.name) for pack in packs] == [
-        ("ddi_sales_report", "强生中国销售业绩分析报告")
+        ("ddi_sales_report", "IMS 业绩分析报告")
     ]
+
+
+def _legacy_report(prompt: str, name: str = "强生中国销售业绩分析报告"):
+    from datetime import datetime, timezone
+
+    from xiaoying_quick.modules.skill_packs.contracts import SkillPackRecord, SkillPackStatus
+
+    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    return SkillPackRecord(
+        id="ddi_sales_report", name=name, type=SkillPackType.DATA_INSIGHT, prompt=prompt,
+        blurb="按销售业绩报告模板分析已结算销售、增长与缺口、DDI 日纯销和下期跟进。",
+        status=SkillPackStatus.ACTIVE, created_by=None, created_at=now, updated_at=now,
+    )
+
+
+def _legacy_prompt() -> str:
+    from pathlib import Path
+
+    fixture = Path(__file__).parent / "fixtures" / "ddi_sales_report_legacy.md"
+    return fixture.read_text(encoding="utf-8")
+
+
+def test_untouched_ddi_report_is_upgraded_to_ims() -> None:
+    repo = _MemoryRepo()
+    repo.add(_legacy_report(_legacy_prompt()))
+    SkillPackService(repo).ensure_seeded()
+    upgraded = repo.get("ddi_sales_report")
+    assert upgraded.name == "IMS 业绩分析报告"
+    assert "ims_act" in upgraded.prompt and "sales_target_ai4bi" not in upgraded.prompt
+    assert "DDI" not in upgraded.blurb
+
+
+def test_admin_edited_report_is_left_alone() -> None:
+    repo = _MemoryRepo()
+    repo.add(_legacy_report("管理员自己写的模板", name="华东专用报告"))
+    SkillPackService(repo).ensure_seeded()
+    kept = repo.get("ddi_sales_report")
+    assert kept.prompt == "管理员自己写的模板" and kept.name == "华东专用报告"
+
+
+def test_ims_template_only_uses_metrics_the_semantic_layer_has() -> None:
+    import json
+    import re
+    from pathlib import Path
+
+    from xiaoying_quick.modules.skill_packs.service import read_pack_template
+
+    template = read_pack_template("ddi-sales-report")
+    seed_path = Path(__file__).resolve().parents[3] / "knowledge_gilead/semantic/surgery.json"
+    seed = json.loads(seed_path.read_text(encoding="utf-8"))
+    metrics = {m["id"] for m in seed["metrics"]}
+    dimensions = {d["id"] for d in seed["dimensions"]}
+    used = set(re.findall(r"\b(ims_[a-z_]+)\b", template))
+    assert used and used <= metrics, used - metrics
+    assert {"bu", "product_line", "province", "hospital"} <= dimensions
+    assert "sales_target_ai4bi" not in template and "DDI" not in template
 
 
 def test_create_only_data_insight() -> None:

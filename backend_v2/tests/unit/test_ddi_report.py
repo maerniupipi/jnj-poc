@@ -1,9 +1,15 @@
+from pathlib import Path
+
 import pytest
 
 from xiaoying_quick.application.agent_run.ddi_report import (
     DRIVERS, PERIODS, SUMMARY, completed_monthly_report, render_sales_evidence, retain_report_inputs,
 )
-from xiaoying_quick.modules.skill_packs.service import read_pack_template
+
+# 这套后处理只服务吉利德的 DDI 模板；随代码发布的模板已换成 IMS 版，这里用旧模板的固定副本
+LEGACY_TEMPLATE = (Path(__file__).parent / "fixtures" / "ddi_sales_report_legacy.md").read_text(
+    encoding="utf-8"
+)
 
 DRAFT = f"""## 本期经营摘要
 {SUMMARY}
@@ -67,7 +73,7 @@ def test_daily_analysis_uses_dates_within_the_report_month():
 
 
 def test_complete_default_report_keeps_atomic_results_after_many_followup_queries():
-    template = read_pack_template("ddi-sales-report")
+    template = LEGACY_TEMPLATE
     tables = evidence()
     assert completed_monthly_report(tables[:-1], template) is None
     for index in range(20):

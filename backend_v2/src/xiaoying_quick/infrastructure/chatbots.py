@@ -96,8 +96,15 @@ class ChatbotStore:
             original = json.loads(
                 db.execute("SELECT body FROM chatbots WHERE id='ddi'").fetchone()[0]
             )
+            changed = False
             if original.get("lab_ids") == ["ddi"]:
                 original["lab_ids"] = ["actual"]
+                changed = True
+            # 旧默认名改成「问数助手」；管理员改过名字的不动
+            if self.mode == "dual" and original.get("name") == "实验室问数助手":
+                original["name"] = "问数助手"
+                changed = True
+            if changed:
                 db.execute("UPDATE chatbots SET body=? WHERE id='ddi'", (_json(original),))
             if self.mode == "full":
                 sample = _behavior_workbook()
@@ -139,7 +146,7 @@ class ChatbotStore:
     @classmethod
     def _database_seed(cls) -> dict[str, Any]:
         return cls._seeds()[0] | {
-            "name": "实验室问数助手",
+            "name": "问数助手",
             "description": "连接已授权的业务数据库，查询经营指标、分析变化并生成图表与看板。",
             "sample": False,
         }
