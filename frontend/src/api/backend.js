@@ -233,6 +233,7 @@ export const api = {
 
   dataSources: () => request('GET', '/api/v2/admin/data-sources'),
   workspaceBoards: () => request('GET', '/api/v2/workspace/boards'),
+  imsOverview: ({ window = 'ytd', anchor } = {}) => request('GET', query('/api/v2/workspace/system-boards/ims-overview', { window, anchor })),
   workspaceBoard: (id) => request('GET', `/api/v2/workspace/boards/${encodeURIComponent(id)}`),
   createWorkspaceBoard: (body) => request('POST', '/api/v2/workspace/boards', body),
   addWorkspaceItem: (id, body) => request('POST', `/api/v2/workspace/boards/${encodeURIComponent(id)}/items`, body),

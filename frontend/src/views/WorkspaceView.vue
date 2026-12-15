@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/backend.js'
 import { formatDate, openSession, showToast, store } from '../store.js'
-import { BOARD_ROLE_LABELS, BOARD_THEMES, SYSTEM_BOARDS, boardLink, boardPath, canEditBoard, canManageBoard, scopeCaption } from '../workspace.js'
+import { BOARD_ROLE_LABELS, BOARD_THEMES, SYSTEM_BOARDS, boardLink, findSystemBoard, boardPath, canEditBoard, canManageBoard, scopeCaption } from '../workspace.js'
 import { reportCover } from '../reports/covers.js'
 import { reportNumber } from '../reports/model.js'
 import NavIcon from '../components/NavIcon.vue'
@@ -12,7 +12,7 @@ import ResultTable from '../components/chat/ResultTable.vue'
 import ReportFrame from '../components/chat/ReportFrame.vue'
 import ExportMenu from '../components/ExportMenu.vue'
 import WorkspaceBoardCard from '../components/workspace/WorkspaceBoardCard.vue'
-import DdiOverview from '../components/workspace/DdiOverview.vue'
+import ImsOverview from '../components/workspace/ImsOverview.vue'
 import BoardEditorDialog from '../components/workspace/BoardEditorDialog.vue'
 import BoardAccessDialog from '../components/workspace/BoardAccessDialog.vue'
 import '../styles/workspace.css'
@@ -22,8 +22,8 @@ const boards = ref([]), board = ref(null), loading = ref(true), error = ref('')
 const editorOpen = ref(false), editingBoard = ref(null), accessOpen = ref(false), layoutEditing = ref(false), layout = ref([]), saving = ref(false), dragging = ref('')
 const isDetail = computed(() => Boolean(route.params.id))
 const isSystemDetail = computed(() => Boolean(route.params.systemId))
-const systemBoard = computed(() => SYSTEM_BOARDS.find(item => item.id === route.params.systemId))
-const listedSystemBoards = SYSTEM_BOARDS.slice(0, 2)
+const systemBoard = computed(() => findSystemBoard(route.params.systemId))
+const listedSystemBoards = SYSTEM_BOARDS
 const themeCovers = { commercial: 'comparison', behavior: 'heatmap', general: 'distribution' }
 const shownItems = computed(() => layoutEditing.value ? layout.value : board.value?.items || [])
 const editable = computed(() => canEditBoard(board.value))
@@ -93,7 +93,7 @@ onMounted(() => { if (!isSystemDetail.value) load() })
   <main class="ws-page" :class="{ 'board-gallery': !isDetail && !isSystemDetail }">
     <template v-if="isSystemDetail">
       <router-link class="ws-back system-board-back" to="/workspace">← 返回看板</router-link>
-      <DdiOverview v-if="systemBoard" :board="systemBoard" />
+      <ImsOverview v-if="systemBoard" :board="systemBoard" />
       <div v-else class="ws-empty-state"><h1>此系统看板不存在</h1></div>
     </template>
     <template v-else-if="!isDetail">

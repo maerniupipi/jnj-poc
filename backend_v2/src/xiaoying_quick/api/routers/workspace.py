@@ -317,3 +317,33 @@ def set_access(
         ),
         database,
     )
+
+
+@router.get("/system-boards/ims-overview")
+def ims_overview_board(
+    request: Request,
+    principal: CurrentPrincipal,
+    database: DbSession,
+    window: Literal["ytd", "qtd", "month"] = "ytd",
+    anchor: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
+) -> dict:
+    """系统默认看板「IMS 业绩概览」：实时查语义层，按查看人的数据范围过滤。"""
+
+    from xiaoying_quick.application.data_scope import resolve_scope
+    from xiaoying_quick.application.system_board import build_ims_overview
+    from xiaoying_quick.bootstrap.container import build_semantic_executor
+
+    from .semantic import semantic_service
+
+    published = semantic_service(database).published_layer()
+    if not published:
+        return {"unavailable": "语义层尚未发布，看板暂时没有数据"}
+    executor = build_semantic_executor(request.app, database)
+    if executor is None:
+        return {"unavailable": "未配置业务库直连，看板暂时没有数据。请管理员在「数据源」中配置"}
+    try:
+        return build_ims_overview(
+            published[0], executor, resolve_scope(database, principal), window=window, anchor=anchor
+        )
+    except ValueError as exc:
+        raise ValidationFailed(str(exc)) from exc
