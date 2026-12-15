@@ -856,7 +856,7 @@ onBeforeUnmount(() => {
               </table>
               <button class="btn-text sl-add" type="button" @click="pushRow(current, 'values', { value: '', label: '' })">＋ 添加取值</button>
             </fieldset>
-            <fieldset class="sl-group"><legend>值别名 <em>用户常用简称 → 规范名，问答时自动替换（如「华西院」→「四川大学华西医院」）</em></legend>
+            <fieldset v-if="!(current.values || []).length" class="sl-group"><legend>值别名 <em>用户常用简称 → 规范名，问答时自动替换（如「华西院」→「四川大学华西医院」）</em></legend>
               <table class="sl-table sl-edit">
                 <thead><tr><th>别名（用户说法）</th><th>规范名（库里写法）</th><th></th></tr></thead>
                 <tbody>
