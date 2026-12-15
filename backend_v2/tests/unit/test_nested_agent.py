@@ -112,6 +112,12 @@ def test_assemble_includes_delegate_when_main_selects_sub_agent() -> None:
         for name in TOOL_NAMES
     }
     service = AgentConfigService(MemoryRepo())
+    # 子智能体默认关闭：既要列入主智能体的委托名单，也要显式启用（管理页勾选）
+    default_registry = assemble_tool_registry(
+        service=service, primitives=primitives, lab_ids=("actual",),
+    )
+    assert "agent_lab_sql" not in default_registry.names()
+    service.set_enabled("lab_sql", True)
     service.update("main", agent_names=("lab_sql",))
     registry = assemble_tool_registry(
         service=service,

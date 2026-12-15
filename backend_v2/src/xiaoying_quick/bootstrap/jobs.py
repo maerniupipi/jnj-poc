@@ -326,7 +326,9 @@ def _run_agent_job(
     principal: AuthenticatedPrincipal,
 ) -> None:
     if job.kind is JobKind.START_QUICK_RUN:
-        question = _required_payload_string(job.payload, "question", max_length=10_000)
+        question = _required_payload_string(
+            job.payload, "question", max_length=10_000, multiline=True
+        )
         if run.status not in (RunStatus.RECEIVED, RunStatus.RUNNING):
             raise PermanentJobError("JOB_START_STATE_INVALID")
         # RUNNING means a previous attempt crashed; start() continues from
@@ -431,12 +433,17 @@ def _required_payload_string(
     key: str,
     *,
     max_length: int = 128,
+    multiline: bool = False,
 ) -> str:
     value = payload.get(key)
     if not isinstance(value, str):
         raise PermanentJobError("JOB_PAYLOAD_INVALID")
     clean = value.strip()
-    if not clean or len(clean) > max_length or any(ord(character) < 32 for character in clean):
+    # 结构性字段必须单行；问题正文是自由文本，换行与制表符合法（评测上下文、用户粘贴的多行提问）
+    allowed = "\n\t" if multiline else ""
+    if not clean or len(clean) > max_length or any(
+        ord(character) < 32 and character not in allowed for character in clean
+    ):
         raise PermanentJobError("JOB_PAYLOAD_INVALID")
     return clean
 

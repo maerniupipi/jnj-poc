@@ -6,6 +6,8 @@ import { sameAnswerTable } from '../../utils/answerTables.js'
 import ResultTable from './ResultTable.vue'
 import ResultTabs from './ResultTabs.vue'
 import ExportMenu from '../ExportMenu.vue'
+import PinToBoard from '../workspace/PinToBoard.vue'
+import { chartPinSource } from '../../utils/boardPin.js'
 
 const props = defineProps({
   charts: { type: Object, required: true },
@@ -14,6 +16,7 @@ const props = defineProps({
   inAnswer: Boolean,
   answerTables: { type: Array, default: () => [] },
   initialType: { type: String, default: '' },
+  pinSource: { type: Object, default: null },
 })
 const emit = defineEmits(['view-change'])
 
@@ -48,6 +51,13 @@ const exportSource = computed(() => props.exportSource && (props.exportSource.ki
   ? props.exportSource : { ...props.exportSource, chart_type: active.value?.type }))
 const tableExportSource = computed(() => exportSource.value && (exportSource.value.kind === 'board'
   ? exportSource.value : { ...exportSource.value, kind: 'chart_table', table_view: detailMode.value ? 'details' : 'chart' }))
+// 收藏的是当前正在看的那张图；看板里回看时（没有 pinSource）不显示按钮
+const pinPayload = computed(() => chartPinSource({
+  runId: props.pinSource?.run_id,
+  cursor: props.pinSource?.chart_cursor,
+  chartType: active.value?.type,
+  title: active.value?.label || props.charts?.title,
+}))
 function ensureSelected() {
   if (!items.value.length) {
     selectedType.value = ''
@@ -507,6 +517,9 @@ onBeforeUnmount(() => {
 
 
     </div>
+    <div v-if="pinPayload" class="chart-pin-row">
+      <PinToBoard :source="pinPayload" />
+    </div>
     <div :id="showAnswerTabs ? panelId : undefined" :role="showAnswerTabs ? 'tabpanel' : undefined"
       :aria-labelledby="showAnswerTabs ? `${panelId}-${answerView}` : undefined" :tabindex="showAnswerTabs ? 0 : undefined">
       <div v-if="items.length && (!inAnswer || !tableOpen)" class="chart-stage">
@@ -573,6 +586,8 @@ onBeforeUnmount(() => {
   border-radius: 2px;
   background: linear-gradient(90deg, var(--accent, #22c55e), #38bdf8);
 }
+.chart-pin-row { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+.answer-visual .chart-pin-row { margin: 6px 12px 0; }
 .chart-stage {
   position: relative;
   border-radius: 16px;

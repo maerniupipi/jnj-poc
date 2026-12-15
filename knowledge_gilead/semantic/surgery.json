@@ -181,8 +181,7 @@
           "expr": "{t}.qty",
           "filter": "{t}.bp_type = 'FBP'"
         }
-      ],
-      "public": true
+      ]
     },
     {
       "id": "vbp_bp",
@@ -200,8 +199,7 @@
           "expr": "CAST({t}.jjmc_bp_value AS DECIMAL(20, 4))",
           "filter": "{t}.jjmc_bp_typename = 'IMS' AND {t}.jjmc_vbp_or_non_vbpname = 'VBP'"
         }
-      ],
-      "public": true
+      ]
     },
     {
       "id": "lt_ims",
@@ -237,8 +235,7 @@
           "agg": "sum",
           "expr": "{t}.amount"
         }
-      ],
-      "public": true
+      ]
     },
     {
       "id": "ncs_target",
@@ -251,8 +248,7 @@
           "agg": "count_distinct",
           "expr": "{t}.customer_code"
         }
-      ],
-      "public": true
+      ]
     },
     {
       "id": "sfe_events",
@@ -345,8 +341,7 @@
           "expr": "CAST({t}.jjmc_target_value AS DECIMAL(20, 4))",
           "filter": "{t}.jjmc_kpi_name_idname = 'Penetration'"
         }
-      ],
-      "public": true
+      ]
     }
   ],
   "dimensions": [
@@ -357,11 +352,11 @@
         "事业部",
         "业务单元"
       ],
-      "description": "BIO = 生物外科（止血），WCH = 缝线（伤口闭合）",
+      "description": "BIO = 生物外科（止血），WCH = 缝线（伤口闭合），ENDO = 内镜（销售事实表里的代码是 ES，计划、出货、拜访表里写作 ENDO）",
       "values": [
         {
           "value": "BIO",
-          "label": "Bio",
+          "label": "生物外科",
           "aliases": [
             "生物外科",
             "止血",
@@ -382,7 +377,9 @@
           "label": "内镜",
           "aliases": [
             "Endo",
-            "ENDO"
+            "ENDO",
+            "ES",
+            "内镜外科"
           ]
         }
       ],
@@ -668,7 +665,7 @@
           "expr": "{t}.org_id"
         }
       },
-      "description": "人员组织架构编码（销售辖区），编码为层级结构。也是行级数据权限的切分维度：受限账号只能看到所属组织的数据。没有组织字段的模型（NTS、VBP 计划、LT、日表、NCS 目标医院、日历、VBP 执行期、渗透率目标）设为公开数据，所有账号都能查到全量。IMS BP 按辖区分配（表名 current_territory），已绑定组织，若业务确认不按组织分配可删除该绑定。"
+      "description": "人员组织架构编码（销售辖区），编码为层级结构。行级数据权限的切分维度之一：受限账号只能看到所属组织的数据。权限规则也可按其他有绑定的维度切分（BU、省份、医院、客户分级等）。没有组织字段的 8 个模型里，NTS、VBP 计划补录、IMS 日表、NCS 目标医院、渗透率 BP 目标有 BU 绑定，已取消「公开数据」，改为按 BU 等维度过滤；只有 IMS LT 补录、日历、VBP 各省执行期既无组织也无 BU 绑定，保留「公开数据」，所有账号查到全量。IMS BP 按辖区分配（表名 current_territory），已绑定组织，若业务确认不按组织分配可删除该绑定。"
     },
     {
       "id": "level2_tag",

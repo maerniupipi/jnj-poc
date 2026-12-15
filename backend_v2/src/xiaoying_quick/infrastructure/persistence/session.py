@@ -24,7 +24,8 @@ def build_engine(
         "echo": echo,
     }
     if database_url.startswith("sqlite"):
-        options["connect_args"] = {"check_same_thread": False}
+        # 评测 worker 与接口并发写同一个文件，默认 5 秒忙等待容易抛 database is locked
+        options["connect_args"] = {"check_same_thread": False, "timeout": 30}
         if database_url in {"sqlite://", "sqlite:///:memory:"}:
             options["poolclass"] = StaticPool
     elif database_url.startswith("mysql"):

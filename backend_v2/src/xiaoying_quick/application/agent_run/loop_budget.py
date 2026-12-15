@@ -18,11 +18,11 @@ _KNOWLEDGE = frozenset(
         "value_recall",
     }
 )
-_LAB = frozenset({"ask_lab", "generate_sql", "agent_lab_sql"})
+_LAB = frozenset({"ask_lab", "generate_sql", "agent_lab_sql", "lab_query"})
 _LEDGER = frozenset({"update_ledger"})
 _QUERY = frozenset({"query_db"})
 # 语义层查询是确定性编译+只读直连，成本低、无螺旋风险，单独给高配额；
-# 裸 SQL / 实验室生成才是需要紧约束的贵操作。
+# 裸 SQL / 子智能体生成才是需要紧约束的贵操作。
 _SEMANTIC_QUERY = frozenset({"query_db_semantic"})
 
 
@@ -63,7 +63,7 @@ class AgentLoopBudget:
             used = int(counts.get("lab", 0))
             if used >= self.max_lab:
                 return (
-                    f"工具调用实验室调用已达 {self.max_lab} 次上限。"
+                    f"工具调用子智能体调用已达 {self.max_lab} 次上限。"
                     "请用已有 SQL/结果作答，或改参数极少次 query_db；禁止继续连环生成 SQL。"
                 )
         if tool in _QUERY and self.max_query_db is not None:
@@ -111,8 +111,8 @@ DEFAULT_CHAT_BUDGET = AgentLoopBudget(
     max_semantic_db=40,
     repeat_block_at=3,
     system_addon=(
-        "\n\n## 本轮工具预算\n实验室/SQL 生成、query_db、知识检索均有次数上限。"
-        "先按知识文档把所需粒度一次问全，避免反复探索 schema 或连环换问法重试；"
+        "\n\n## 本轮工具预算\nSQL 生成、query_db、知识检索均有次数上限。"
+        "先按已有资料把所需粒度一次问全，避免反复探索表结构或连环换问法重试；"
         "交叉维度不在同一表时直接说明口径限制并用最接近粒度作答；达到上限时基于已有事实给出结论。"
     ),
 )

@@ -7,8 +7,12 @@ import { clarificationCardFromPayload, loadSessions, markLiveSession, openLogin,
 
 const TERMINAL_STATUSES = new Set(['partial', 'completed', 'failed', 'cancelled', 'done'])
 
+// 目录改名前持久化的旧事件仍带旧称，展示时统一成「子智能体」
+const AGENT_NAME_ALIASES = { '实验室智能体': '子智能体' }
+
 const TOOL_META = {
-  ask_lab: { label: '实验室', tone: 'lab' },
+  ask_lab: { label: '子智能体', tone: 'lab' },
+  lab_query: { label: '实验室查询', tone: 'lab' },
   inspect_schema: { label: '表结构', tone: 'lab' },
   generate_sql: { label: 'SQL生成', tone: 'lab' },
   validate_sql: { label: 'SQL校验', tone: 'lab' },
@@ -25,7 +29,7 @@ const TOOL_META = {
   memory_save: { label: '知识沉淀', tone: 'memory' },
   ask_user: { label: '澄清', tone: 'ask' },
   update_ledger: { label: '台账', tone: 'ask' },
-  agent_lab_sql: { label: '实验室智能体', tone: 'agent' },
+  agent_lab_sql: { label: '子智能体', tone: 'agent' },
   agent_bailian: { label: '召回智能体', tone: 'agent' },
 }
 
@@ -125,8 +129,10 @@ function toolSummary(name, args = {}) {
   switch (name) {
     case 'ask_lab': {
       const lab = labDisplayName(args.lab_id) || args.lab_id || ''
-      return `调用实验室 ${lab}：${args.question || ''}`
+      return `调用子智能体 ${lab}：${args.question || ''}`
     }
+    case 'lab_query':
+      return `问实验室并执行：${args.question || ''}`
     case 'inspect_schema':
       return args.tables?.length ? `读取表结构：${[].concat(args.tables).join('、')}` : '读取已勾选表结构'
     case 'generate_sql':
@@ -156,7 +162,7 @@ function toolSummary(name, args = {}) {
     case 'update_ledger':
       return `台账：${args.key || ''} → ${(args.text || '').slice(0, 40)}`
     case 'agent_lab_sql':
-      return `委托实验室智能体：${args.question || ''}`
+      return `委托子智能体：${args.question || ''}`
     case 'agent_bailian':
       return `委托召回智能体：${args.query || args.question || ''}`
     default:
@@ -209,7 +215,7 @@ function ensureChildMessage(tool, payload = {}) {
     tool.child = reactive({
       role: 'a',
       status: 'running',
-      agentName: payload.agent_name || tool.label,
+      agentName: AGENT_NAME_ALIASES[payload.agent_name] || payload.agent_name || tool.label,
       thinkOpen: true,
       keepStepsOpen: true,
       thinking: { open: true, streaming: false, text: '' },

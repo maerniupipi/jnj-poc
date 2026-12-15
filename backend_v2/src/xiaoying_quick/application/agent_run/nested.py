@@ -176,11 +176,11 @@ def _question_from_arguments(spec: AgentSpec, arguments: Mapping[str, Any]) -> s
         lab_id = str(arguments.get("lab_id") or "").strip()
         if lab_id:
             # Trace / nested user turn show the business name; tools still get lab_id.
-            return f"实验室：{lab_display_name(lab_id)}\n问题：{question}"
+            return f"子智能体：{lab_display_name(lab_id)}\n问题：{question}"
     if spec.id == "bailian":
         lab_type = str(arguments.get("lab_type") or "").strip()
         if lab_type:
-            return f"实验室：{lab_display_name(lab_type)}\nquery：{question}"
+            return f"子智能体：{lab_display_name(lab_type)}\nquery：{question}"
     return question
 
 

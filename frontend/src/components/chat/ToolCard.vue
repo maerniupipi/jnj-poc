@@ -94,7 +94,7 @@ const memorySave = computed(() => {
     </button>
     <div v-if="tool.open" class="tool-body">
       <div v-if="tool.name === 'ask_lab' && tool.preview?.lab_session_id" class="tool-part">
-        <b>实验室会话 ID · 可用于实验室侧溯源</b>
+        <b>子智能体会话 ID · 可用于子智能体侧溯源</b>
         <pre class="lab-session-id">{{ tool.preview.lab_session_id }}</pre>
       </div>
       <div v-if="isAgentCall && tool.child" class="tool-part nested-agent">
@@ -144,7 +144,7 @@ const memorySave = computed(() => {
         <pre>{{ memorySave.content }}</pre>
       </div>
       <div v-if="loopPrompts.length" class="tool-part">
-        <b>随实验室调用传递的知识上下文 · loop_prompt 1-5</b>
+        <b>随子智能体调用传递的知识上下文 · loop_prompt 1-5</b>
         <div v-for="slot in loopPrompts" :key="slot.key" class="loop-slot">
           <em>{{ slot.label }} · {{ slot.key }}</em>
           <pre>{{ slot.value }}</pre>

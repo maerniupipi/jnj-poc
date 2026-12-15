@@ -47,7 +47,7 @@ export function splitCodes(text) {
   return [...seen]
 }
 
-// 把组的规则拆成编辑态：组织维度的「指定编码」和「按前缀」可以同时存在，后端对同一维度的多条规则取并集；
+// 把组的规则拆成编辑态：所选维度的「指定取值」和「按前缀」可以同时存在，后端对同一维度的多条规则取并集；
 // 多条同类规则（接口写入的）合并成一份。其他维度的规则原样保留到 others，保存时带回去。
 export function orgSelection(rules, dimension = ORG_DIMENSION) {
   const codes = new Set()
@@ -79,9 +79,27 @@ export function groupPayload(form) {
     name: String(form.name || '').trim(),
     description: String(form.description || '').trim(),
     all_data: !!form.all_data,
-    rules: buildRules(form),
+    rules: stableRules(buildRules(form, form.dimension || ORG_DIMENSION)),
     member_ids: [...new Set(form.member_ids || [])],
   }
+}
+
+// 规则顺序不影响语义（同维度并集、跨维度交集）。排序后再比较，切换编辑维度时不会误判成「有未保存的修改」
+export function stableRules(rules) {
+  const key = rule => `${rule.dimension}|${rule.op || 'in'}|${[...(rule.values || [])].sort().join(',')}`
+  return [...(rules || [])].sort((a, b) => key(a).localeCompare(key(b)))
+}
+
+// 切换编辑的维度：先把当前编辑态拼回完整规则，再按新维度拆开，
+// 其他维度的规则（包括还没保存的修改）都留在 others 里，保存时一并带回去
+export function switchDimension(form, dimension) {
+  const rules = buildRules(form, form.dimension || ORG_DIMENSION)
+  return { dimension, ...orgSelection(rules, dimension) }
+}
+
+// 一个组默认编辑哪条维度：跟着已有规则走，没有规则时用组织
+export function primaryDimension(rules, fallback = ORG_DIMENSION) {
+  return (rules || []).find(rule => rule?.dimension)?.dimension || fallback
 }
 
 // 列表里的一句话摘要，如「组织 3 个」「组织前缀 2 个」「全部数据」。同一维度的规则是并集用「或」，不同维度是交集用「且」
@@ -154,6 +172,30 @@ export function filterOptions(options, keyword) {
   if (!q) return options || []
   return (options || []).filter(option => String(option.value).toLowerCase().includes(q)
     || String(option.label || '').toLowerCase().includes(q))
+}
+
+// 后端单条规则的取值上限（RuleInput.values 的 max_length），超了会被拒
+export const MAX_RULE_VALUES = 2000
+
+// 全选：把当前筛选出的取值并入已选（去重保序）。已被前缀覆盖的跳过——前缀已经包含它们，
+// 再勾一遍只会让规则里多出冗余取值。传进来的应是筛选后的完整列表，不只是渲染出来的那几百行。
+export function selectAllValues(options, codes = [], prefixes = []) {
+  const picked = new Set((codes || []).map(String))
+  for (const option of options || []) {
+    const value = String(option.value)
+    if (!matchesPrefix(value, prefixes)) picked.add(value)
+  }
+  return [...picked]
+}
+
+// 打开一个还没选过取值的维度时默认全选：管理员只要取消勾选要排除的那几项。
+// 已有选择（含前缀）原样保留，绝不悄悄扩大谁的范围；取值超过单条规则上限时不自动全选，
+// 因为存不下，留空让管理员改用前缀或搜索。
+export function defaultSelection(options, codes = [], prefixes = []) {
+  if ((codes || []).length || (prefixes || []).length) return [...(codes || [])]
+  const list = options || []
+  if (!list.length || list.length > MAX_RULE_VALUES) return []
+  return selectAllValues(list, [], [])
 }
 
 export function userLabel(user) {

@@ -235,6 +235,7 @@ export const api = {
   workspaceBoards: () => request('GET', '/api/v2/workspace/boards'),
   workspaceBoard: (id) => request('GET', `/api/v2/workspace/boards/${encodeURIComponent(id)}`),
   createWorkspaceBoard: (body) => request('POST', '/api/v2/workspace/boards', body),
+  addWorkspaceItem: (id, body) => request('POST', `/api/v2/workspace/boards/${encodeURIComponent(id)}/items`, body),
   updateWorkspaceBoard: (id, body) => request('PUT', `/api/v2/workspace/boards/${encodeURIComponent(id)}`, body),
   deleteWorkspaceBoard: (id) => request('DELETE', `/api/v2/workspace/boards/${encodeURIComponent(id)}`),
   saveWorkspaceLayout: (id, body) => request('PUT', `/api/v2/workspace/boards/${encodeURIComponent(id)}/layout`, body),

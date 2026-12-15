@@ -70,7 +70,9 @@ const multipleDatasets = computed(() => datasetTabs.value.length > 1)
     <div v-if="entry" :id="multipleDatasets ? panelId : undefined" :role="multipleDatasets ? 'tabpanel' : undefined"
       :aria-labelledby="multipleDatasets ? `${panelId}-${entry.id}` : undefined" :tabindex="multipleDatasets ? 0 : undefined">
       <AnswerCharts v-if="entry.bundle" :key="entry.id" :charts="entry.bundle" in-answer :answer-tables="tables"
-        :initial-type="views[entry.id]?.chart_type" @view-change="value => emit('view-change', entry.id, value)" />
+        :initial-type="views[entry.id]?.chart_type"
+        :pin-source="runId ? { run_id: runId, chart_cursor: entry.bundle.event_cursor ?? null } : null"
+        @view-change="value => emit('view-change', entry.id, value)" />
       <div v-else-if="entry.table.hasLinks" class="answer-body rich-table" v-html="entry.table.html"></div>
       <ResultTable v-else :key="entry.id" :data="entry.table.data" embedded />
     </div>

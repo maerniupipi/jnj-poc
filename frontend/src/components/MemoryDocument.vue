@@ -24,7 +24,10 @@ const busyId = ref('')
 const activeEntries = computed(() => sortEntries(entries.value.filter((entry) => entry.state !== 'revoked')))
 const isEmpty = computed(() => !activeEntries.value.length)
 const documentText = computed(() => (isEmpty.value ? TEMPLATE : compose(activeEntries.value)))
-const rendered = computed(() => renderMarkdown(documentText.value))
+const pageText = computed(() => (
+  isEmpty.value ? TEMPLATE : compose(activeEntries.value, { placeholders: true })
+))
+const rendered = computed(() => renderMarkdown(pageText.value))
 const assistantName = computed(() => store.branding?.character_name || '助手')
 const lastUpdated = computed(() => {
   const latest = activeEntries.value[activeEntries.value.length - 1]

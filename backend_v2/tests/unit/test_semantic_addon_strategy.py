@@ -4,14 +4,16 @@ from xiaoying_quick.application.agent_run.mode_prompts import SEMANTIC_ADDON
 def test_semantic_addon_makes_semantic_layer_the_sql_authority():
     assert "唯一权威" in SEMANTIC_ADDON
     assert "query_db(semantic=" in SEMANTIC_ADDON
-    assert "不要用实验室生成分析 SQL" in SEMANTIC_ADDON
+    assert "不要用子智能体生成分析 SQL" in SEMANTIC_ADDON
 
 
 def test_semantic_addon_sources_ground_truth_from_lab_probes():
-    # 真值（名称/枚举/映射）走实验室 distinct 探测；分析 SQL 归语义层；失败不重试
+    # 真值（名称/枚举/映射）用 lab_query 一步取回 distinct 探测结果；分析 SQL 归语义层；
+    # 失败不重试、不委托子智能体
     assert "维度真值" in SEMANTIC_ADDON
     assert "distinct" in SEMANTIC_ADDON
-    assert "实验室探测" in SEMANTIC_ADDON
+    assert "lab_query 一步取回" in SEMANTIC_ADDON
+    assert "不要委托子智能体" in SEMANTIC_ADDON
     assert "不要反复重试" in SEMANTIC_ADDON
 
 
@@ -33,6 +35,6 @@ def test_semantic_addon_answers_parallel_questions_separately():
 
 
 def test_semantic_addon_keeps_lab_fallback_for_out_of_scope():
-    # 仅 out_of_scope 才允许实验室分析 SQL 兜底
+    # 仅 out_of_scope 才允许子智能体分析 SQL 兜底
     assert "out_of_scope" in SEMANTIC_ADDON
     assert "本次未走语义层" in SEMANTIC_ADDON

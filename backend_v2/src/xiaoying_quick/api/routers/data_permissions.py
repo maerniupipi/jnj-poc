@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request, status
@@ -136,6 +137,21 @@ def rule_dimensions(database: DbSession, _admin: AdminPrincipal) -> dict[str, An
     return {"items": items}
 
 
+def merge_option_rows(
+    values: dict[str, dict[str, Any]], rows: Iterable[tuple[Any, Any]], value_map: dict[str, str]
+) -> None:
+    """业务库读到的是表内原始代码（如 EN），按 value_map 归回业务取值（BIO）再累加行数。
+
+    少了这一步，界面会把 EN 和 BIO 并列列出；管理员勾了 EN，规则在存 BIO 的表上一行都匹配不到。
+    映射之外的代码原样列出，不丢数据。
+    """
+    inverse = {raw: business for business, raw in (value_map or {}).items()}
+    for raw, count in rows:
+        key = inverse.get(str(raw), str(raw))
+        entry = values.setdefault(key, {"value": key, "label": "", "rows": None})
+        entry["rows"] = (entry["rows"] or 0) + int(count)
+
+
 @router.get("/options")
 def dimension_options(
     request: Request, database: DbSession, _admin: AdminPrincipal, dimension: str = "org"
@@ -152,11 +168,13 @@ def dimension_options(
     note = ""
     executor = build_semantic_executor(request.app, database)
     column = None
+    value_map: dict[str, str] = {}
     for model in layer.models:
         binding = target.bindings.get(model.id)
         match = _SIMPLE_COLUMN.match(binding.expr) if binding else None
         if match:
             column = (model.table, match.group(1))
+            value_map = dict(binding.value_map or {})
             break
     if executor is None:
         note = "未配置业务库直连，只列出语义层里登记的取值"
@@ -170,9 +188,7 @@ def dimension_options(
         )
         try:
             _, rows, _, _ = executor.execute(sql, _MAX_OPTIONS)
-            for raw, count in rows:
-                key = str(raw)
-                values.setdefault(key, {"value": key, "label": "", "rows": None})["rows"] = int(count)
+            merge_option_rows(values, rows, value_map)
         except Exception as exc:  # noqa: BLE001 — 读不到就只给语义层里的取值
             note = f"读取业务库取值失败：{str(exc)[:200]}"
     return {"dimension": {"id": target.id, "label": target.label}, "items": list(values.values()), "note": note}

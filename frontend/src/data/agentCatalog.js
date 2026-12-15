@@ -10,12 +10,12 @@ const STORAGE_KEY = 'xy-agent-catalog-preview'
 export const TOOLS = [
   {
     name: 'ask_lab',
-    label: '实验室',
+    label: '子智能体',
     group: 'lab',
-    description: '把一个原子化的查数问题交给指定实验室，产出候选 SQL。返回的 SQL 必须再用 query_db 执行后才能作为事实。',
+    description: '把一个原子化的查数问题交给指定子智能体，产出候选 SQL。返回的 SQL 必须再用 query_db 执行后才能作为事实。',
     parameters: [
       { name: 'question', required: true, text: '原子化问题：单一意图，含产品 / 时间 / 口径' },
-      { name: 'lab_id', required: true, text: '目标实验室：actual / demand / ext_simple / ext_complex' },
+      { name: 'lab_id', required: true, text: '目标子智能体：actual / demand / ext_simple / ext_complex' },
       { name: 'remark', required: false, text: '可选补充备注' },
       { name: 'attach_upstream', required: false, text: '以上一跳已核验结果为过滤条件时为 true' },
     ],
@@ -36,8 +36,20 @@ export const TOOLS = [
     description: '根据表结构和参考信息在本地生成候选 SQL，不执行。',
     parameters: [
       { name: 'question', required: true, text: '原子化查数问题' },
-      { name: 'lab_id', required: false, text: '目标实验室，可选' },
+      { name: 'lab_id', required: false, text: '目标子智能体，可选' },
       { name: 'context', required: false, text: '已召回的参考信息' },
+    ],
+  },
+  {
+    name: 'lab_query',
+    label: '实验室查询',
+    group: 'lab',
+    description: '一步问实验室并直接执行：取回候选 SQL、校验只读与数据范围后立即执行，返回已执行的 SQL 与数据行。',
+    parameters: [
+      { name: 'question', required: true, text: '原子化问题：单一意图，含产品 / 时间 / 口径' },
+      { name: 'lab_id', required: true, text: '目标实验室：actual' },
+      { name: 'remark', required: false, text: '可选补充备注' },
+      { name: 'attach_upstream', required: false, text: '以上一跳已核验结果为过滤条件时为 true' },
     ],
   },
   {
@@ -73,7 +85,7 @@ export const TOOLS = [
     name: 'knowledge_search',
     label: '知识检索',
     group: 'knowledge',
-    description: '按语义召回业务知识、实验室文档与个人记忆。',
+    description: '按语义召回业务知识、子智能体文档与个人记忆。',
     parameters: [
       { name: 'query', required: true, text: '检索词：指标名、产品名、口径描述等' },
     ],
@@ -85,7 +97,7 @@ export const TOOLS = [
     description: '远程知识 API。未配置时自动改走本地字段/取值召回。',
     parameters: [
       { name: 'query', required: true, text: '用户原问题全文，或某个短词' },
-      { name: 'lab_type', required: true, text: '对应实验室名称，与 ask_lab 的 lab_id 相同' },
+      { name: 'lab_type', required: true, text: '对应子智能体名称，与 ask_lab 的 lab_id 相同' },
     ],
   },
   {
@@ -95,7 +107,7 @@ export const TOOLS = [
     description: '把用户问题匹配到已勾选表的字段名和注释。只返回字段含义。',
     parameters: [
       { name: 'query', required: true, text: '用户原问题全文，或某个短词' },
-      { name: 'lab_type', required: false, text: '对应实验室名称，可选' },
+      { name: 'lab_type', required: false, text: '对应子智能体名称，可选' },
     ],
   },
   {
@@ -124,7 +136,7 @@ export const TOOLS = [
     group: 'memory',
     description: '把用户的称呼、身份职责、偏好、口径约定或在做的事写入个人记忆，之后每次回答前都会读取。',
     parameters: [
-      { name: 'scope', required: true, text: 'personal=仅该用户；review=提交共享审核' },
+      { name: 'scope', required: true, text: 'personal=写入该用户的个人记忆；review=提交知识审核（仅管理员明确要求共享时可用）' },
       { name: 'content', required: true, text: '完整描述' },
       { name: 'category', required: false, text: '称呼 / 关于我 / 偏好 / 口径约定 / 在做的事' },
     ],
@@ -173,7 +185,7 @@ const DEFAULT_AGENTS = [
   },
   {
     id: 'lab_sql',
-    name: '实验室智能体',
+    name: '子智能体',
     code: 'lab_sql',
     kind: 'sub',
     required: false,
@@ -257,7 +269,7 @@ export function buildPreviewConversation() {
   const labChild = {
     role: 'a',
     status: 'done',
-    agentName: '实验室智能体',
+    agentName: '子智能体',
     elapsed: '4.8s',
     thinkOpen: true,
     thinking: { open: true, streaming: false, text: '' },
@@ -272,7 +284,7 @@ export function buildPreviewConversation() {
         open: true,
         thinking: {
           streaming: false,
-          text: '这是一个 Actual 实验室的销量问题。先核对「院外」口径，再把原子问题交给实验室生成 SQL。',
+          text: '这是一个 Actual 子智能体的销量问题。先核对「院外」口径，再把原子问题交给子智能体生成 SQL。',
         },
         content: '',
         tools: [
@@ -283,7 +295,7 @@ export function buildPreviewConversation() {
             tone: 'knowledge',
             summary: '检索知识：倍择瑞 院外 口径',
             arguments: { query: '倍择瑞 院外 口径' },
-            output: '命中 Actual 实验室口径：院外对应 ddi_category 的三个取值。',
+            output: '命中 Actual 子智能体口径：院外对应 ddi_category 的三个取值。',
           }),
         ],
         usage: { total_tokens: 612 },
@@ -301,12 +313,12 @@ export function buildPreviewConversation() {
           previewTool({
             callId: 'lab-ask',
             name: 'ask_lab',
-            label: '实验室',
+            label: '子智能体',
             tone: 'lab',
             open: true,
-            summary: '调用实验室 actual：倍择瑞院外今年销量',
+            summary: '调用子智能体 actual：倍择瑞院外今年销量',
             arguments: { question: '倍择瑞院外今年销量多少？', lab_id: 'actual' },
-            output: '实验室返回 1 条候选 SQL。',
+            output: '子智能体返回 1 条候选 SQL。',
             preview: {
               lab_session_id: 'lab_session_preview_01',
               sql: "SELECT SUM(sales_val) AS sales\nFROM actual_sales\nWHERE brand = '倍择瑞'\n  AND ddi_category IN ('From Link Pharmacy', 'From DTP', 'From ETP')\n  AND year = YEAR(CURDATE())",
@@ -348,7 +360,7 @@ export function buildPreviewConversation() {
           open: false,
           thinking: {
             streaming: false,
-            text: '先拆问题：产品 = 倍择瑞，渠道 = 院外，时间 = 今年。取数 SQL 交给实验室智能体，我这边负责执行和回答。',
+            text: '先拆问题：产品 = 倍择瑞，渠道 = 院外，时间 = 今年。取数 SQL 交给子智能体，我这边负责执行和回答。',
           },
           content: '',
           tools: [
@@ -370,19 +382,19 @@ export function buildPreviewConversation() {
           open: true,
           thinking: {
             streaming: false,
-            text: '口径清楚了。把原子问题委托给实验室智能体，让它内部完成 SQL 生成。',
+            text: '口径清楚了。把原子问题委托给子智能体，让它内部完成 SQL 生成。',
           },
           content: '',
           tools: [
             previewTool({
               callId: 'main-lab',
               name: 'agent_lab_sql',
-              label: '实验室智能体',
+              label: '子智能体',
               tone: 'agent',
               kind: 'agent',
-              summary: '委托实验室智能体：生成倍择瑞院外今年销量 SQL',
+              summary: '委托子智能体：生成倍择瑞院外今年销量 SQL',
               arguments: { question: '倍择瑞院外今年销量多少？', lab_id: 'actual' },
-              output: '实验室智能体返回 1 条候选 SQL，口径已覆盖院外。',
+              output: '子智能体返回 1 条候选 SQL，口径已覆盖院外。',
               preview: {
                 sql: "SELECT SUM(sales_val) AS sales\nFROM actual_sales\nWHERE brand = '倍择瑞'\n  AND ddi_category IN ('From Link Pharmacy', 'From DTP', 'From ETP')\n  AND year = YEAR(CURDATE())",
               },

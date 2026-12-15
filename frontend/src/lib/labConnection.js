@@ -13,21 +13,21 @@ export function labDisplayName(labId) {
   return hit?.name || id
 }
 
-/** Rewrite stored trace text that still embeds raw lab_id (e.g. 实验室：actual). */
+/** Rewrite stored trace text that still embeds raw lab_id (e.g. 子智能体：actual / 旧称 实验室：actual). */
 export function rewriteLabLabelsInText(text) {
   let next = String(text || '')
   for (const lab of LABS) {
     if (!lab.lab_id || lab.lab_id === lab.name) continue
     next = next.replace(
-      new RegExp(`(实验室\\s*[:：]\\s*)${lab.lab_id}\\b`, 'g'),
+      new RegExp(`((?:实验室|子智能体)\\s*[:：]\\s*)${lab.lab_id}\\b`, 'g'),
       `$1${lab.name}`,
     )
     next = next.replace(
-      new RegExp(`(实验室\\s+)${lab.lab_id}\\b`, 'g'),
+      new RegExp(`((?:实验室|子智能体)\\s+)${lab.lab_id}\\b`, 'g'),
       `$1${lab.name}`,
     )
     next = next.replace(
-      new RegExp(`\\b${lab.lab_id}(\\s*实验室)`, 'g'),
+      new RegExp(`\\b${lab.lab_id}(\\s*(?:实验室|子智能体))`, 'g'),
       `${lab.name}$1`,
     )
   }

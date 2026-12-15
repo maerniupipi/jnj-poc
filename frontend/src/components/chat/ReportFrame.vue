@@ -4,6 +4,8 @@ import { reportCover, reportCoverDataUrl } from '../../reports/covers.js'
 import { buildReportHtml } from '../../reports/template.js'
 import { deferRender } from '../../utils/rendering.js'
 import ExportMenu from '../ExportMenu.vue'
+import PinToBoard from '../workspace/PinToBoard.vue'
+import { reportPinSource } from '../../utils/boardPin.js'
 import ReportCoverPicker from './ReportCoverPicker.vue'
 
 const props = defineProps({ report: { type: Object, required: true }, initialState: { type: Object, default: () => ({}) }, readOnly: { type: Boolean, default: false }, storageKey: { type: String, default: '' }, exportSource: { type: Object, default: null } })
@@ -32,6 +34,7 @@ function restoredState() {
 }
 let currentState = restoredState()
 const exportState = ref(currentState)
+const pinPayload = computed(() => (props.readOnly ? null : reportPinSource(props.exportSource, exportState.value)))
 const srcdoc = ref('')
 const rendering = ref(true)
 const renderError = ref('')
@@ -135,6 +138,7 @@ defineExpose({ download })
       <button v-if="!readOnly" type="button" class="report-cover-button" :disabled="coverLoading" aria-haspopup="dialog" @click="coverPickerOpen = true">
         {{ coverLoading ? '正在加载封面…' : cover ? `封面 · ${cover.name}` : '报告封面' }}
       </button>
+      <PinToBoard v-if="pinPayload" :source="pinPayload" />
       <ExportMenu v-if="exportSource" :source="exportSource.kind === 'report' ? { ...exportSource, state: exportState } : exportSource" :view="{ report_state: exportState }" :cover-id="coverId" :disabled="coverLoading" label="导出报告" />
     </div>
     <ReportCoverPicker v-if="coverPickerOpen" :selected="coverId" @close="coverPickerOpen = false" @apply="chooseCover" />

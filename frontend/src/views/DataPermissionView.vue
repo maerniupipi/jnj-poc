@@ -4,9 +4,10 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { api } from '../api/backend.js'
 import { formatDate, showToast } from '../store.js'
 import {
-  ORG_DIMENSION, filterOptions, filterUsers, formatRows, grantsNothing, groupPayload, groupsOfUser, hiddenModels,
-  isUnrestrictedRole, matchesPrefix, orgCoverage, orgSelection, prefixCoverage, prefixSuggestion, publicModels, roleLabel,
-  ruleSummary, scopeModeLabel, splitCodes, userScopeStatus,
+  ORG_DIMENSION, MAX_RULE_VALUES, defaultSelection, filterOptions, filterUsers, formatRows, grantsNothing, groupPayload,
+  groupsOfUser, hiddenModels, isUnrestrictedRole, matchesPrefix, orgCoverage, orgSelection, prefixCoverage,
+  prefixSuggestion, primaryDimension, publicModels, roleLabel, ruleSummary, scopeModeLabel, selectAllValues, splitCodes,
+  switchDimension, userScopeStatus,
 } from '../utils/dataPermission.js'
 
 // 选项列表最多渲染这么多行，组织编码可能上千个，全画出来滚动会卡；靠搜索缩小
@@ -22,7 +23,8 @@ const users = ref([])
 const dimensions = ref([])
 const options = ref([])
 const optionsNote = ref('')
-const orgLabel = ref('组织')
+const optionsLabel = ref('')
+const optionsLoading = ref(false)
 
 // ---------------------------------------------------------------- 权限组编辑
 const selectedId = ref('')
@@ -39,17 +41,18 @@ const memberSearch = ref('')
 const prefixInput = ref('')
 
 function emptyForm() {
-  return { id: '', isNew: false, name: '', description: '', all_data: false, codes: [], prefixes: [], others: [], member_ids: [], updated_at: '' }
+  return { id: '', isNew: false, name: '', description: '', all_data: false, dimension: ORG_DIMENSION, codes: [], prefixes: [], others: [], member_ids: [], updated_at: '' }
 }
 
 const editing = computed(() => !!form.id || form.isNew)
 const current = computed(() => groups.value.find(g => g.id === selectedId.value) || null)
 const dirty = computed(() => editing.value && JSON.stringify(groupPayload(form)) !== baseline.value)
 const userById = computed(() => Object.fromEntries(users.value.map(u => [u.id, u])))
-const labelOf = id => (id === ORG_DIMENSION ? orgLabel.value : dimensions.value.find(d => d.id === id)?.label || id)
+const dimensionLabel = computed(() => dimensions.value.find(d => d.id === form.dimension)?.label || optionsLabel.value || '组织')
+const labelOf = id => dimensions.value.find(d => d.id === id)?.label || (id === form.dimension ? dimensionLabel.value : id)
 const optionByValue = computed(() => Object.fromEntries(options.value.map(o => [String(o.value), o])))
-const hidden = computed(() => hiddenModels(dimensions.value))
-const shared = computed(() => publicModels(dimensions.value))
+const hidden = computed(() => hiddenModels(dimensions.value, form.dimension))
+const shared = computed(() => publicModels(dimensions.value, form.dimension))
 
 const isPicked = value => form.codes.includes(String(value)) || matchesPrefix(value, form.prefixes)
 const filteredOptions = computed(() => {
@@ -63,6 +66,24 @@ const formGrantsNothing = computed(() => grantsNothing(groupPayload(form)))
 const prefixCount = prefix => prefixCoverage(options.value, [prefix]).count
 // 列表里标出是哪个前缀覆盖了这个编码，管理员才知道要删哪个标签
 const coveringPrefix = value => form.prefixes.find(p => String(value).startsWith(p)) || ''
+// 全选按筛选后的完整列表算，不只是渲染出来的前几百行
+const unpickedCount = computed(() => filteredOptions.value.filter(o => !isPicked(o.value)).length)
+const hasSelection = computed(() => form.codes.length > 0 || form.prefixes.length > 0)
+const allSelected = computed(() => options.value.length > 0 && options.value.every(o => isPicked(o.value)))
+
+function selectAll() {
+  const next = selectAllValues(filteredOptions.value, form.codes, form.prefixes)
+  if (next.length > MAX_RULE_VALUES) {
+    showToast(`一条规则最多 ${MAX_RULE_VALUES} 个取值，请改用前缀整批添加，或先搜索缩小范围`)
+    return
+  }
+  form.codes = next
+}
+
+function clearSelection() {
+  form.codes.splice(0)
+  form.prefixes.splice(0)
+}
 
 // 成员候选只列受数据权限约束的启用账号；管理员类不受限，列出来只会让人误以为要加
 const memberCandidates = computed(() => {
@@ -104,24 +125,18 @@ const joinableGroups = computed(() => groups.value.filter(g => !(g.member_ids ||
 async function loadAll() {
   loading.value = true
   // 各接口互不依赖，单个失败不影响其他部分可用
-  const [groupRes, userRes, dimRes, optRes] = await Promise.allSettled([
-    api.dataPermissionGroups(), api.users(), api.dataPermissionDimensions(), api.dataPermissionOptions(ORG_DIMENSION),
+  const [groupRes, userRes, dimRes] = await Promise.allSettled([
+    api.dataPermissionGroups(), api.users(), api.dataPermissionDimensions(),
   ])
   if (groupRes.status === 'fulfilled') groups.value = groupRes.value.items || []
   else showToast('权限组加载失败：' + groupRes.reason.message)
   if (userRes.status === 'fulfilled') users.value = userRes.value.items || []
   else showToast('账号列表加载失败：' + userRes.reason.message)
   if (dimRes.status === 'fulfilled') dimensions.value = dimRes.value.items || []
-  if (optRes.status === 'fulfilled') {
-    options.value = optRes.value.items || []
-    optionsNote.value = optRes.value.note || ''
-    if (optRes.value.dimension?.label) orgLabel.value = optRes.value.dimension.label
-  } else {
-    options.value = []
-    optionsNote.value = '读取组织编码失败：' + optRes.reason.message
-  }
   loading.value = false
+  // 取值列表跟着选中组的维度走，resetForm 会去读
   if (groups.value.length) selectGroup(groups.value[0].id, { force: true })
+  else loadOptions(form.dimension)
   const wanted = String(route.query.user || '')
   if (wanted && userById.value[wanted]) {
     tab.value = 'users'
@@ -144,18 +159,54 @@ function resetForm(group, { isNew = false } = {}) {
   memberSearch.value = ''
   prefixInput.value = ''
   if (group) {
+    const dimension = primaryDimension(group.rules)
     Object.assign(form, {
       id: group.id,
       name: group.name,
       description: group.description || '',
       all_data: !!group.all_data,
-      ...orgSelection(group.rules),
+      dimension,
+      ...orgSelection(group.rules, dimension),
       member_ids: [...(group.member_ids || [])],
       updated_at: group.updated_at || '',
     })
   }
   form.isNew = isNew
   baseline.value = group || isNew ? JSON.stringify(groupPayload(form)) : ''
+  loadOptions(form.dimension)
+}
+
+// 取值列表按维度读；连切两个维度时，晚到的旧结果不能覆盖新选择
+let optionsTicket = 0
+async function loadOptions(dimension) {
+  const ticket = ++optionsTicket
+  optionsLoading.value = true
+  try {
+    const result = await api.dataPermissionOptions(dimension)
+    if (ticket !== optionsTicket) return
+    options.value = result.items || []
+    optionsNote.value = result.note || ''
+    optionsLabel.value = result.dimension?.label || ''
+    // 这个维度还没选过取值 → 默认全选，管理员只需取消勾选要排除的项
+    form.codes = defaultSelection(options.value, form.codes, form.prefixes)
+  } catch (error) {
+    if (ticket !== optionsTicket) return
+    options.value = []
+    optionsLabel.value = ''
+    optionsNote.value = `读取${dimensionLabel.value}取值失败：` + error.message
+  } finally {
+    if (ticket === optionsTicket) optionsLoading.value = false
+  }
+}
+
+// 换维度编辑：已填的其他维度规则不丢，切回去还在
+function changeDimension(dimension) {
+  if (!dimension || dimension === form.dimension) return
+  Object.assign(form, switchDimension(form, dimension))
+  optionSearch.value = ''
+  onlyPicked.value = false
+  prefixInput.value = ''
+  loadOptions(dimension)
 }
 
 function confirmDiscard() {
@@ -361,7 +412,7 @@ onMounted(loadAll)
         <div>
           <div class="eyebrow">权限</div>
           <h1>数据权限</h1>
-          <p>按组织限定普通账号能看到的业务数据：把账号加入权限组，账号能看到所属各组范围的合集。没加入任何组的普通账号看不到业务数据；管理员和数据源管理员不受限。</p>
+          <p>按组织、BU、省份等维度限定普通账号能看到的业务数据：把账号加入权限组，账号能看到所属各组范围的合集。没加入任何组的普通账号看不到业务数据；管理员和数据源管理员不受限。</p>
         </div>
       </header>
 
@@ -417,44 +468,54 @@ onMounted(loadAll)
             <section class="dp-sec">
               <h3>① 能看哪些数据</h3>
               <div class="dp-seg" role="radiogroup" aria-label="数据范围">
-                <button type="button" role="radio" :aria-checked="!form.all_data" @click="form.all_data = false">按{{ orgLabel }}限定</button>
+                <button type="button" role="radio" :aria-checked="!form.all_data" @click="form.all_data = false">按{{ dimensionLabel }}限定</button>
                 <button type="button" role="radio" :aria-checked="form.all_data" @click="form.all_data = true">全部数据</button>
               </div>
 
-              <p v-if="form.all_data" class="dp-note">本组成员能看到所有{{ orgLabel }}的业务数据，和管理员的数据视野相同。</p>
+              <p v-if="form.all_data" class="dp-note">本组成员能看到所有{{ dimensionLabel }}的业务数据，和管理员的数据视野相同。</p>
 
               <template v-else>
+                <label class="field"><span>按哪个维度限定 <em>同一组内不同维度需同时满足</em></span>
+                  <select class="dp-input" :value="form.dimension" aria-label="权限维度" @change="changeDimension($event.target.value)">
+                    <option v-for="d in dimensions" :key="d.id" :value="d.id">{{ d.label }}（可过滤 {{ d.models.length }} 类数据）</option>
+                    <option v-if="!dimensions.length" :value="form.dimension">{{ dimensionLabel }}</option>
+                  </select>
+                </label>
                 <!-- 已选摘要 -->
                 <div class="dp-picked" :class="{ empty: formGrantsNothing }">
                   <div class="dp-picked-head">
-                    <b v-if="formGrantsNothing">还没选{{ orgLabel }}，成员看不到任何业务数据</b>
-                    <b v-else-if="options.length">已覆盖 {{ coverage.count }} 个{{ orgLabel }}<template v-if="coverage.rows !== null"> · {{ formatRows(coverage.rows) }} 行数据</template></b>
+                    <b v-if="formGrantsNothing">还没选{{ dimensionLabel }}，成员看不到任何业务数据</b>
+                    <b v-else-if="options.length">已覆盖 {{ coverage.count }} 个{{ dimensionLabel }}<template v-if="coverage.rows !== null"> · {{ formatRows(coverage.rows) }} 行数据</template></b>
                     <b v-else>已选 {{ form.codes.length + form.prefixes.length }} 项</b>
-                    <button v-if="!formGrantsNothing" class="btn-text" type="button" @click="form.codes.splice(0); form.prefixes.splice(0)">清空</button>
+                    <button v-if="!formGrantsNothing" class="btn-text" type="button" @click="clearSelection">清空</button>
                   </div>
                   <div v-if="!formGrantsNothing" class="dp-chips">
-                    <span v-for="p in form.prefixes" :key="'p:' + p" class="dp-chip prefix" :title="`所有以 ${p} 开头的${orgLabel}，包括以后新增的`">
+                    <span v-for="p in form.prefixes" :key="'p:' + p" class="dp-chip prefix" :title="`所有以 ${p} 开头的${dimensionLabel}，包括以后新增的`">
                       <span class="mono">{{ p }}*</span><small v-if="options.length">{{ prefixCount(p) }} 个</small>
                       <button type="button" :aria-label="`移除前缀 ${p}`" @click="toggleIn(form.prefixes, p)">×</button>
                     </span>
-                    <span v-for="code in form.codes" :key="'c:' + code" class="dp-chip" :class="{ unknown: options.length && !optionByValue[code] }" :title="options.length && !optionByValue[code] ? '业务库里没有这个编码' : ''">
+                    <span v-for="code in form.codes" :key="'c:' + code" class="dp-chip" :class="{ unknown: options.length && !optionByValue[code] }" :title="options.length && !optionByValue[code] ? '业务库里没有这个取值' : ''">
                       <span class="mono">{{ code }}</span>
                       <button type="button" :aria-label="`移除 ${code}`" @click="toggleIn(form.codes, code)">×</button>
                     </span>
                   </div>
                 </div>
 
-                <!-- 选择器：读得到业务库编码时 -->
-                <div v-if="options.length" class="dp-picker">
+                <!-- 选择器：读得到业务库取值时 -->
+                <p v-if="optionsLoading" class="dp-note" role="status">正在读取{{ dimensionLabel }}的取值…</p>
+                <div v-else-if="options.length" class="dp-picker">
                   <div class="dp-picker-bar">
-                    <input v-model="optionSearch" class="dp-input mono" type="search" :placeholder="`搜索${orgLabel}编码；输入编码开头可整批添加`" :aria-label="`搜索${orgLabel}编码`" @keydown.enter.prevent="onSearchEnter" />
+                    <input v-model="optionSearch" class="dp-input mono" type="search" :placeholder="`搜索${dimensionLabel}（编码或名称）；输入开头可整批添加`" :aria-label="`搜索${dimensionLabel}取值`" @keydown.enter.prevent="onSearchEnter" />
                     <label class="dp-only"><input v-model="onlyPicked" type="checkbox" />只看已选</label>
+                    <button class="btn-g" type="button" :disabled="!unpickedCount" :title="`选中当前筛选出的全部 ${filteredOptions.length} 个取值，不止列表里显示的那些`" @click="selectAll">{{ optionSearch.trim() ? '全选筛选结果' : '全选' }}{{ unpickedCount ? `（${unpickedCount}）` : '' }}</button>
+                    <button class="btn-text" type="button" :disabled="!hasSelection" @click="clearSelection">清空</button>
                   </div>
+                  <p v-if="allSelected" class="dp-note">已全选 {{ options.length }} 个{{ dimensionLabel }}，本组成员能看到该维度的全部数据；<b>取消勾选即为排除</b>。业务库以后新增的取值不会自动包含，需要回来补勾。</p>
                   <div v-if="suggestion" class="dp-suggest">
-                    <span>以 <b class="mono">{{ suggestion.prefix }}</b> 开头的有 {{ suggestion.count }} 个{{ orgLabel }}<template v-if="suggestion.rows !== null">（{{ formatRows(suggestion.rows) }} 行）</template>，整批添加后以后新增的下级也自动包含</span>
+                    <span>以 <b class="mono">{{ suggestion.prefix }}</b> 开头的有 {{ suggestion.count }} 个{{ dimensionLabel }}<template v-if="suggestion.rows !== null">（{{ formatRows(suggestion.rows) }} 行）</template>，整批添加后以后新增的下级也自动包含</span>
                     <button class="btn-g" type="button" @click="addSuggestedPrefix">整批添加</button>
                   </div>
-                  <div class="dp-pick-list" role="group" :aria-label="`${orgLabel}编码`">
+                  <div class="dp-pick-list" role="group" :aria-label="`${dimensionLabel}取值`">
                     <label v-for="o in shownOptions" :key="o.value" class="dp-pick" :class="{ covered: matchesPrefix(o.value, form.prefixes) }" :title="matchesPrefix(o.value, form.prefixes) ? `已由前缀 ${coveringPrefix(o.value)}* 包含；要去掉请删除上方的前缀标签` : ''">
                       <input
                         type="checkbox"
@@ -466,15 +527,15 @@ onMounted(loadAll)
                       <span v-if="o.label" class="dp-pick-label">{{ o.label }}</span>
                       <small v-if="o.rows !== null && o.rows !== undefined">{{ formatRows(o.rows) }} 行</small>
                     </label>
-                    <p v-if="!shownOptions.length" class="muted dp-empty-line">{{ onlyPicked ? '还没有选中的编码' : '没有匹配的编码' }}</p>
+                    <p v-if="!shownOptions.length" class="muted dp-empty-line">{{ onlyPicked ? '还没有选中的取值' : '没有匹配的取值' }}</p>
                     <p v-else-if="filteredOptions.length > shownOptions.length" class="muted dp-empty-line">还有 {{ filteredOptions.length - shownOptions.length }} 个未显示，输入关键字缩小范围</p>
                   </div>
                 </div>
 
-                <!-- 读不到业务库编码时：手填 -->
+                <!-- 读不到业务库取值时：手填 -->
                 <div v-else class="dp-manual">
-                  <p class="dp-note">{{ optionsNote || `暂时读不到${orgLabel}编码` }}。可以直接填写。</p>
-                  <label class="field"><span>指定{{ orgLabel }}编码 <em>逗号或换行分隔</em></span>
+                  <p class="dp-note">{{ optionsNote || `暂时读不到${dimensionLabel}取值` }}。可以直接填写。</p>
+                  <label class="field"><span>指定{{ dimensionLabel }}取值 <em>逗号或换行分隔</em></span>
                     <textarea :value="form.codes.join(', ')" rows="2" class="mono" placeholder="例如：A01, A02" @change="setManualCodes($event.target.value)"></textarea>
                   </label>
                   <div class="dp-prefix-row">
@@ -483,15 +544,15 @@ onMounted(loadAll)
                   </div>
                 </div>
 
-                <p v-if="form.others.length" class="dp-note">本组另有 {{ form.others.length }} 条本页不能编辑的规则（{{ form.others.map(r => labelOf(r.dimension)).join('、') }}），保存时原样保留，需要同时满足。</p>
+                <p v-if="form.others.length" class="dp-note">本组另有 {{ form.others.length }} 条其他维度的规则（{{ form.others.map(r => labelOf(r.dimension)).join('、') }}），需要同时满足；把上方维度切到对应项即可编辑，不切则原样保留。</p>
 
                 <details v-if="hidden.length" class="dp-hidden">
-                  <summary>另有 {{ hidden.length }} 类数据本组成员看不到 <span>（没有{{ orgLabel }}信息，无法按{{ orgLabel }}过滤）</span></summary>
+                  <summary>另有 {{ hidden.length }} 类数据本组成员看不到 <span>（没有{{ dimensionLabel }}信息，无法按{{ dimensionLabel }}过滤）</span></summary>
                   <p>{{ hidden.map(m => m.label || m.id).join('、') }}</p>
                   <small>如需开放给所有人，在<router-link :to="{ name: 'admin-semantic' }">语义层</router-link>里把对应模型设为「公开数据」。</small>
                 </details>
                 <details v-if="shared.length" class="dp-shared">
-                  <summary>另有 {{ shared.length }} 类公开数据，所有账号都能查到全量 <span>（没有{{ orgLabel }}信息，不按范围过滤）</span></summary>
+                  <summary>另有 {{ shared.length }} 类公开数据，所有账号都能查到全量 <span>（没有{{ dimensionLabel }}信息，不按范围过滤）</span></summary>
                   <p>{{ shared.map(m => m.label || m.id).join('、') }}</p>
                   <small>要收回，在<router-link :to="{ name: 'admin-semantic' }">语义层</router-link>里取消对应模型的「公开数据」。</small>
                 </details>
@@ -579,7 +640,7 @@ onMounted(loadAll)
                 <p v-else-if="scopeError" class="dp-error-text" role="alert">{{ scopeError }}</p>
                 <p v-else-if="statusOf[scopeUser.id] === 'deny'" class="dp-warn">看不到任何业务数据。{{ scopeUserGroups.length ? '所在的组都还没设置范围。' : '把它加入一个权限组即可。' }}</p>
                 <p v-else class="dp-scope-desc">{{ scopeResult?.scope?.mode === 'all' ? '全部业务数据' : scopeResult?.scope?.description || '—' }}</p>
-                <p v-if="statusOf[scopeUser.id] === 'restricted' && hidden.length" class="muted dp-hint">另外 {{ hidden.map(m => m.label || m.id).join('、') }} 没有{{ orgLabel }}信息，该账号查不到。</p>
+                <p v-if="statusOf[scopeUser.id] === 'restricted' && hidden.length" class="muted dp-hint">另外 {{ hidden.map(m => m.label || m.id).join('、') }} 没有{{ dimensionLabel }}信息，该账号查不到。</p>
               </section>
 
               <section class="dp-sec">

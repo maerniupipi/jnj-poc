@@ -92,6 +92,8 @@ class AgentConfigService:
                 next_extras["report_tool_seeded"] = True
             if (profile.config.extras or {}).get("local_tools_seeded"):
                 next_extras["local_tools_seeded"] = True
+            if (profile.config.extras or {}).get("lab_query_seeded"):
+                next_extras["lab_query_seeded"] = True
         saved = self._repository.save(
             replace(
                 profile.config,
@@ -128,6 +130,17 @@ class AgentConfigService:
             tools = tuple(dict.fromkeys((*main.tool_names, "render_report")))
             extras = {**(main.extras or {}), "report_tool_seeded": True}
             self._repository.save(replace(main, tool_names=tools, extras=extras))
+        if main is not None and not (main.extras or {}).get("lab_query_seeded"):
+            # lab_query 一步问实验室；子智能体改为可选（默认不委托、停用），管理员可在页面重新勾选
+            tools = tuple(dict.fromkeys((*main.tool_names, "lab_query")))
+            agents = tuple(name for name in main.agent_names if name != "lab_sql")
+            extras = {**(main.extras or {}), "lab_query_seeded": True}
+            self._repository.save(
+                replace(main, tool_names=tools, agent_names=agents, extras=extras)
+            )
+            lab_sql = self._repository.get("lab_sql")
+            if lab_sql is not None and lab_sql.enabled:
+                self._repository.save(replace(lab_sql, enabled=False))
 
     def _ensure_local_tools(self) -> None:
         extra_tools = {
@@ -171,6 +184,8 @@ def _clean_extras(extras: dict) -> dict:
     cleaned: dict = {}
     if extras.get("local_tools_seeded"):
         cleaned["local_tools_seeded"] = True
+    if extras.get("lab_query_seeded"):
+        cleaned["lab_query_seeded"] = True
     if isinstance(recall, dict):
         try:
             max_values = int(recall.get("max_values") or 24)

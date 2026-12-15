@@ -88,6 +88,78 @@ def test_tool_call_arguments_keep_whitespace_between_deltas() -> None:
     assert json.loads(call.arguments) == {"sql": "SELECT SUM(x) FROM t"}
 
 
+def _streamed_turn(chunks: tuple) -> TurnComplete:
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200, content=_sse(*chunks), headers={"content-type": "text/event-stream"}
+        )
+    )
+
+    async def scenario() -> TurnComplete:
+        client = _client(transport)
+        try:
+            events = [
+                event
+                async for event in client.stream_chat(
+                    purpose="test", messages=[ChatTurn(role="user", content="hi")]
+                )
+            ]
+        finally:
+            await client.aclose()
+        return next(event for event in events if isinstance(event, TurnComplete))
+
+    return asyncio.run(scenario())
+
+
+def test_tool_call_arguments_that_are_not_json_become_an_empty_object() -> None:
+    # Regression: the raw text was echoed back as function.arguments and the provider
+    # rejected the next request ("must be in JSON format"), failing the whole run.
+    chunks = (
+        {
+            "choices": [
+                {
+                    "delta": {
+                        "tool_calls": [
+                            {
+                                "index": 0,
+                                "id": "call_1",
+                                "function": {
+                                    "name": "query_db",
+                                    "arguments": '{"semantic": {"metrics": ["ims',
+                                },
+                            },
+                        ]
+                    }
+                }
+            ]
+        },
+        {"choices": [{"delta": {}, "finish_reason": "tool_calls"}]},
+    )
+
+    call = _streamed_turn(chunks).turn.tool_calls[0]
+
+    assert call.arguments == "{}"
+
+
+def test_tool_call_without_argument_deltas_is_an_empty_object() -> None:
+    chunks = (
+        {
+            "choices": [
+                {
+                    "delta": {
+                        "tool_calls": [
+                            {"index": 0, "id": "call_1", "function": {"name": "query_db"}}
+                        ]
+                    }
+                }
+            ]
+        },
+        {"choices": [{"delta": {}, "finish_reason": "tool_calls"}]},
+    )
+
+    assert _streamed_turn(chunks).turn.tool_calls[0].arguments == "{}"
+
+
 def test_content_deltas_keep_surrounding_whitespace() -> None:
     chunks = (
         {"choices": [{"delta": {"content": "你好 "}}]},

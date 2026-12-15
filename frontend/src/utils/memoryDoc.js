@@ -4,12 +4,14 @@
 // edited document back into row-level writes, so editing a bullet keeps that
 // row's history instead of replacing it with a new row.
 //
-// The document has fixed sections (称呼 / 关于我 / 偏好 / 口径约定 / 在做的事).
-// Several storage keys render under one section: rows written by older versions
-// (scope, metric_definition, terminology, recent) keep their key and history but
-// appear where the reader expects them.
+// The document has fixed sections (称呼 / 关于我 / 偏好 / 口径约定 / 在做的事) and
+// shows all of them as soon as it holds anything, so the reader always sees
+// where a fact belongs. Several storage keys render under one section: rows
+// written by older versions (scope, metric_definition, terminology, recent)
+// keep their key and history but appear where the reader expects them.
 
 export const SECTION_ORDER = ['称呼', '关于我', '偏好', '口径约定', '在做的事']
+export const EMPTY_SECTION_NOTE = '还没有内容'
 
 // Heading a new row is filed under when the user types below it.
 export const SECTION_KEYS = {
@@ -70,21 +72,38 @@ export function sortEntries(entries) {
   )
 }
 
-export function compose(entries) {
-  const lines = []
-  let heading = null
-  for (const entry of sortEntries(entries)) {
+// `placeholders` is for reading only: an empty section gets a one-line note.
+// The text handed to the editor never carries it, because parse would turn the
+// note into a memory.
+export function compose(entries, { placeholders = false } = {}) {
+  const sorted = sortEntries(entries)
+  if (!sorted.length) return ''
+  const rows = new Map()
+  for (const entry of sorted) {
     const label = sectionLabel(entry.category)
-    if (label !== heading) {
-      heading = label
-      if (lines.length) lines.push('')
-      lines.push(`## ${label}`)
-    }
-    const [first, ...rest] = entry.content.split('\n')
-    lines.push(`- ${first}`)
-    lines.push(...rest.map((line) => `  ${line.trim()}`))
+    if (!rows.has(label)) rows.set(label, [])
+    rows.get(label).push(entry)
   }
-  return lines.length ? lines.join('\n') + '\n' : ''
+  const headings = [
+    ...SECTION_ORDER,
+    ...[...rows.keys()].filter((label) => !SECTION_ORDER.includes(label)),
+  ]
+  const lines = []
+  for (const label of headings) {
+    if (lines.length) lines.push('')
+    lines.push(`## ${label}`)
+    const section = rows.get(label) || []
+    if (!section.length) {
+      if (placeholders) lines.push(`_${EMPTY_SECTION_NOTE}_`)
+      continue
+    }
+    for (const entry of section) {
+      const [first, ...rest] = entry.content.split('\n')
+      lines.push(`- ${first}`)
+      lines.push(...rest.map((line) => `  ${line.trim()}`))
+    }
+  }
+  return lines.join('\n') + '\n'
 }
 
 // A bullet opens an item; an indented line continues the one above it. Text

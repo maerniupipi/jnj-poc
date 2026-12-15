@@ -37,9 +37,11 @@ def test_seed_creates_catalog_agents() -> None:
     assert main.config.enabled
     assert "query_db" in main.config.tool_names
     assert "ask_lab" not in main.config.tool_names
-    assert main.config.agent_names == ("lab_sql", "bailian")
+    assert "lab_query" in main.config.tool_names
+    assert main.config.agent_names == ("bailian",)
     lab = next(item for item in profiles if item.id == "lab_sql")
     assert "generate_sql" in lab.config.tool_names
+    assert lab.config.enabled is False
     recall = next(item for item in profiles if item.id == "bailian")
     assert recall.spec.name == "召回智能体"
     assert "field_recall" in recall.config.tool_names

@@ -30,7 +30,7 @@ const adminLinks = computed(() => {
   if (store.user?.role === 'admin') {
     links.push({ to: '/agents', name: 'agents', icon: 'agent', label: '问数助手' })
     links.push({ to: '/tools', name: 'tools', icon: 'tool', label: '工具目录' })
-    links.push({ to: '/lab-connection', name: 'lab-connection', icon: 'lab', label: '实验室连接' })
+    links.push({ to: '/lab-connection', name: 'lab-connection', icon: 'lab', label: '子智能体配置' })
     links.push({ to: '/skill-packs', name: 'skill-packs', icon: 'pack', label: 'Skill 管理' })
     links.push({ to: '/models', name: 'models', icon: 'model', label: '模型管理' })
     links.push({ to: '/usage', name: 'usage', icon: 'usage', label: 'Token 消耗' })

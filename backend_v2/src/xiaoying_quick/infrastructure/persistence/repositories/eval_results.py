@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy import func, select, update
@@ -19,6 +19,12 @@ from xiaoying_quick.shared.ids import new_id
 def _preview(text: str, limit: int = 120) -> str:
     clean = (text or "").strip()
     return clean if len(clean) <= limit else f"{clean[:limit]}…"
+
+
+def _utc(value: datetime) -> datetime:
+    """SQLite 取回的是裸时间，写入方给的是带时区时间；相减前统一成 UTC。"""
+
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
 
 
 class SqlAlchemyEvalResultRepository:
@@ -167,7 +173,7 @@ class SqlAlchemyEvalResultRepository:
         row.answer_preview = _preview(answer or error)
         row.finished_at = finished_at
         row.duration = (
-            f"{(finished_at - row.started_at).total_seconds():.3f}s"
+            f"{(_utc(finished_at) - _utc(row.started_at)).total_seconds():.3f}s"
             if row.started_at is not None
             else ""
         )

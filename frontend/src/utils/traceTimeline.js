@@ -16,11 +16,22 @@ export function roleLabels(assistantName = '小吉') {
 }
 
 export const TOOL_CATALOG = {
-  recall_lab: {label:'召回实验室',description:'在已绑定的数据库中匹配字段、实际取值和别名。',parameters:{lab_id:{type:'string',description:'实验室组合'},question:{type:'string',description:'待匹配的数据库字段或取值'}}},
+  recall_lab: {label:'召回子智能体',description:'在已绑定的数据库中匹配字段、实际取值和别名。',parameters:{lab_id:{type:'string',description:'子智能体组合'},question:{type:'string',description:'待匹配的数据库字段或取值'}}},
   ask_lab: {
-    label: '实验室',
+    label: '子智能体',
     description:
-      '调用实验室：把一个原子化的查数问题交给指定实验室，产出候选 SQL 及其理解说明。返回的 SQL 是候选，必须再用数据库查询执行后才能作为事实。',
+      '调用子智能体：把一个原子化的查数问题交给指定子智能体，产出候选 SQL 及其理解说明。返回的 SQL 是候选，必须再用数据库查询执行后才能作为事实。',
+    parameters: {
+      question: { type: 'string', description: '原子化问题：单一意图、包含产品/时间/口径等关键要素' },
+      lab_id: { type: 'string', description: '目标子智能体' },
+      remark: { type: 'string', description: '可选：本次问题的补充备注' },
+      attach_upstream: { type: 'boolean', description: '以上一跳已核验结果为过滤条件时为 true' },
+    },
+  },
+  lab_query: {
+    label: '实验室查询',
+    description:
+      '一步问实验室并直接执行：取回候选 SQL、校验只读与数据范围后立即执行，返回已执行的 SQL 与数据行。用于维度真值探测与兜底查数。',
     parameters: {
       question: { type: 'string', description: '原子化问题：单一意图、包含产品/时间/口径等关键要素' },
       lab_id: { type: 'string', description: '目标实验室' },
@@ -36,11 +47,11 @@ export const TOOL_CATALOG = {
     },
   },
   generate_sql: {
-    label: '生成 SQL 实验室',
+    label: 'SQL 生成子智能体',
     description: '由平台为一个原子问题生成只读 SQL，返回可供本轮分析引用的编号。',
     parameters: {
       question: { type: 'string', description: '原子化查数问题' },
-      lab_id: { type: 'string', description: '目标实验室，可选' },
+      lab_id: { type: 'string', description: '目标子智能体，可选' },
       context: { type: 'string', description: '已召回的参考信息' },
     },
   },
@@ -78,7 +89,7 @@ export const TOOL_CATALOG = {
     description: '远程知识 API。未配置时自动改走本地字段/取值召回。',
     parameters: {
       query: { type: 'string', description: '用户原问题全文，或某个短词' },
-      lab_type: { type: 'string', description: '对应实验室名称，与 ask_lab 的 lab_id 相同' },
+      lab_type: { type: 'string', description: '对应子智能体名称，与 ask_lab 的 lab_id 相同' },
     },
   },
   field_recall: {
@@ -86,7 +97,7 @@ export const TOOL_CATALOG = {
     description: '把用户问题匹配到已勾选表的字段名和注释。',
     parameters: {
       query: { type: 'string', description: '用户原问题全文，或某个短词' },
-      lab_type: { type: 'string', description: '对应实验室名称，可选' },
+      lab_type: { type: 'string', description: '对应子智能体名称，可选' },
     },
   },
   value_recall: {
@@ -139,11 +150,11 @@ export const TOOL_CATALOG = {
     },
   },
   agent_lab_sql: {
-    label: '实验室智能体',
-    description: '把原子化查数问题交给实验室智能体，由它生成候选 SQL。',
+    label: '子智能体',
+    description: '把原子化查数问题交给子智能体，由它生成候选 SQL。',
     parameters: {
       question: { type: 'string', description: '原子化的查数问题' },
-      lab_id: { type: 'string', description: '目标实验室' },
+      lab_id: { type: 'string', description: '目标子智能体' },
     },
   },
   agent_bailian: {
@@ -151,7 +162,7 @@ export const TOOL_CATALOG = {
     description: '把词条或原问题交给召回智能体，取得字段名与取值。',
     parameters: {
       query: { type: 'string', description: '原问题全文或短词' },
-      lab_type: { type: 'string', description: '对应实验室名称' },
+      lab_type: { type: 'string', description: '对应子智能体名称' },
     },
   },
 }

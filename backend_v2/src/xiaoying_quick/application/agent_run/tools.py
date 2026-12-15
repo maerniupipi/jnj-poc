@@ -1,6 +1,7 @@
 """The tools exposed to the agent loop.
 
-- ``ask_lab``          — mandatory; asks a Quick Lab for candidate SQL;
+- ``ask_lab``          — asks the lab for candidate SQL (two-step: then query_db);
+- ``lab_query``        — asks the lab and executes in one call (no nested agent loop);
 - ``query_db``         — mandatory; runs read-only SQL through the AZAI API;
 - ``export_xlsx``      — export the full last query_db result as a downloadable workbook;
 - ``knowledge_search`` — recall local markdown knowledge / lab documents / memory;
@@ -34,6 +35,7 @@ from xiaoying_quick.modules.context import (
     RecallRequest,
     RecallSourceType,
 )
+from xiaoying_quick.modules.identity.contracts import Role
 from xiaoying_quick.modules.knowledge import CandidateRequest, KnowledgeScope, MemoryWriteRequest
 from xiaoying_quick.modules.labs import LabRequest
 from xiaoying_quick.modules.labs.contracts import LabContractError
@@ -121,7 +123,7 @@ def build_ask_lab_tool(
         except LookupError:
             published = None
         if published:
-            # md 瘦身后不再含 KPI 表，实验室的 KPI 特征改由语义层生成
+            # md 瘦身后不再含 KPI 表，子智能体的 KPI 特征改由语义层生成
             features.update(semantic_lab_features(published[0], question))
         anchor_year, anchor_month = sales_anchor(max_sales_month)
         confirmed = {
@@ -143,7 +145,7 @@ def build_ask_lab_tool(
             confirmed=confirmed,
             time_anchor=time_anchor_text(anchor_year, anchor_month),
             upstream_context=upstream_context,
-            # 兜底走实验室时，术语与公式也取自语义层，保证两条路径口径一致
+            # 兜底走子智能体时，术语与公式也取自语义层，保证两条路径口径一致
             semantic_layer=published[0] if published else None,
         )
         from xiaoying_quick.modules.labs.labels import lab_display_name
@@ -169,11 +171,13 @@ def build_ask_lab_tool(
                 )
             )
         except LabContractError as exc:
-            return ToolCallResult(ok=False, output=f"实验室 {lab_label} 返回不可用：{exc.message}")
+            return ToolCallResult(
+                ok=False, output=f"子智能体 {lab_label} 返回不可用：{exc.message}"
+            )
         if not candidates:
             return ToolCallResult(
                 ok=False,
-                output=f"实验室 {lab_label} 未生成任何候选 SQL，请换一种问法或改用其他工具。",
+                output=f"子智能体 {lab_label} 未生成任何候选 SQL，请换一种问法或改用其他工具。",
                 payload={"lab_id": lab_id, "candidates": []},
             )
         try:
@@ -184,7 +188,7 @@ def build_ask_lab_tool(
             persist_evidence()
         source = _lab_context_meta(context)
         prefix = "演示数据 · " if source.get("mock_enabled") else ""
-        lines = [f"{prefix}实验室 {lab_label} 生成了 {len(candidates)} 条候选 SQL："]
+        lines = [f"{prefix}子智能体 {lab_label} 生成了 {len(candidates)} 条候选 SQL："]
         records = []
         for candidate in candidates:
             lines.append(f"\n候选 {candidate.candidate_no}：\n```sql\n{candidate.sql}\n```")
@@ -199,7 +203,7 @@ def build_ask_lab_tool(
             )
         lines.append("\n提示：候选 SQL 需要先用 query_db 执行验证，再据此回答。")
         if attach_upstream and upstream_context:
-            lines.append("已把上一跳已核验 SQL 与结果写入实验室 loop_prompt_5。")
+            lines.append("已把上一跳已核验 SQL 与结果写入子智能体 loop_prompt_5。")
         elif attach_upstream:
             lines.append(
                 "注意：attach_upstream=true，但本轮还没有已核验的上一跳查询，loop_prompt_5 为空。"
@@ -225,9 +229,9 @@ def build_ask_lab_tool(
     return ToolSpec(
         name="ask_lab",
         description=(
-            "调用实验室：把一个原子化的查数问题交给指定实验室，产出候选 SQL 及其理解说明。"
+            "调用子智能体：把一个原子化的查数问题交给指定子智能体，产出候选 SQL 及其理解说明。"
             "只接受答案可从数据库取出的查数问题（含产品/时间/维度/指标）；"
-            "定义、口径、术语含义等知识性问题不要问实验室，"
+            "定义、口径、术语含义等知识性问题不要问子智能体，"
             "应改用 knowledge_search / knowledge_read，文档没有再用 ask_user 澄清。"
             "返回的 SQL 是候选，必须再用 query_db 执行后才能作为事实。"
             "嵌套/递进的下一跳设 attach_upstream=true，系统会把上一跳已执行 SQL 与结果写入 "
@@ -240,7 +244,7 @@ def build_ask_lab_tool(
                     "type": "string",
                     "description": "原子化问题：单一意图、包含产品/时间/口径等关键要素",
                 },
-                "lab_id": {"type": "string", "enum": enum, "description": "目标实验室"},
+                "lab_id": {"type": "string", "enum": enum, "description": "目标子智能体"},
                 "remark": {
                     "type": "string",
                     "description": (
@@ -263,8 +267,43 @@ def build_ask_lab_tool(
     )
 
 
-def build_query_db_tool(
-    *, query_dependency: str = "query_db", provider: str | None = None, semantic: bool = False
+def _render_rows(
+    columns: Sequence[Any],
+    rows: Sequence[Sequence[Any]],
+    truncated: bool,
+    context: AgentToolContext,
+) -> tuple[list[str], list[str]]:
+    """紧凑 CSV（比 markdown 表省 token）与截断说明；字节上限防止明细撑爆上下文。"""
+
+    visible = rows[:_MODEL_VISIBLE_ROWS]
+    table = [",".join(str(column) for column in columns)]
+    budget = _MODEL_VISIBLE_BYTES
+    shown = 0
+    for row in visible:
+        line = ",".join(_cell_text(cell).replace(",", "，") for cell in row)
+        size = len(line.encode("utf-8"))
+        if budget - size < 0:
+            break
+        budget -= size
+        table.append(line)
+        shown += 1
+    notes: list[str] = []
+    if len(rows) > shown:
+        notes.append(f"仅展示前 {shown} 行，共 {len(rows)} 行")
+        try:
+            report_unit = context.dependency("ddi_report_unit")
+        except LookupError:
+            report_unit = None
+        if report_unit:
+            notes.append("结算报告会使用完整结果自动计算金额与比率")
+        else:
+            notes.append("完整结果请调用 export_xlsx 导出给用户下载，不要把行数据抄进参数")
+    if truncated:
+        notes.append("结果集超过上限，已截断")
+    return table, notes
+
+
+def build_query_db_tool(    *, query_dependency: str = "query_db", provider: str | None = None, semantic: bool = False
 ) -> ToolSpec:
     """Run one read-only SELECT against the configured local data source."""
 
@@ -300,7 +339,7 @@ def build_query_db_tool(
         if provider:
             source.update(lab_provider=provider, mock_enabled=False)
         if prepared is not None:
-            # 语义层走直连执行，不是实验室证据回放；标成 semantic 免得被当成 Bootcamp 证据
+            # 语义层走直连执行，不是子智能体证据回放；标成 semantic 免得被当成 Bootcamp 证据
             source.update(lab_provider="semantic", mock_enabled=False, **prepared.payload)
             dialect = prepared.dialect
         else:
@@ -335,32 +374,7 @@ def build_query_db_tool(
                 output="查询成功，但结果为空（没有匹配的数据）。可尝试放宽条件或更换口径。",
                 payload={**source, "sql": sql, "columns": [], "rows": [], "truncated": False},
             )
-        visible = rows[:_MODEL_VISIBLE_ROWS]
-        # 紧凑 CSV 比 markdown 表省 token；字节上限防止明细撑爆上下文
-        table = [",".join(str(column) for column in columns)]
-        budget = _MODEL_VISIBLE_BYTES
-        shown = 0
-        for row in visible:
-            line = ",".join(_cell_text(cell).replace(",", "，") for cell in row)
-            size = len(line.encode("utf-8"))
-            if budget - size < 0:
-                break
-            budget -= size
-            table.append(line)
-            shown += 1
-        notes = []
-        if len(rows) > shown:
-            notes.append(f"仅展示前 {shown} 行，共 {len(rows)} 行")
-            try:
-                report_unit = context.dependency("ddi_report_unit")
-            except LookupError:
-                report_unit = None
-            if report_unit:
-                notes.append("结算报告会使用完整结果自动计算金额与比率")
-            else:
-                notes.append("完整结果请调用 export_xlsx 导出给用户下载，不要把行数据抄进参数")
-        if truncated:
-            notes.append("结果集超过上限，已截断")
+        table, notes = _render_rows(columns, rows, truncated, context)
         suffix = f"\n（{'；'.join(notes)}）" if notes else ""
         header = f"查询成功，共 {len(rows)} 行，耗时 {duration_ms}ms：\n"
         if prepared is not None:
@@ -394,10 +408,11 @@ def build_query_db_tool(
             "semantic：一个子问题，给指标、维度、过滤、时间，系统按已发布的指标定义编译 SQL 并直连执行，口径由定义保证。"
             "compose：嵌套问题（后一步依赖前一步筛出的集合，如先找出满足条件的医院再看它们的拜访），"
             "把各子问题放进 parts，由你写最外层 sql 把它们拼成一条语句一次执行，子查询的中间行不进入对话；"
-            "常见模式可用 templates（consecutive_growth 连续增长、share 占比）；实验室给出的真值探测 SQL 放进 sql_parts。"
-            "sql：仅在语义层确实不覆盖时，使用实验室生成的 SQL。"
+            "常见模式可用 templates（consecutive_growth 连续增长、share 占比）；"
+            "lab_query 返回的探测 SQL 放进 sql_parts。"
+            "sql：仅在语义层确实不覆盖时，使用 lab_query / generate_sql 返回的 SQL。"
             "互相独立的并列问题请分别调用 semantic，不要用 compose。"
-            "语义层返回「不在指标体系内 / 不支持该维度」时，才改用实验室生成的 sql。"
+            "语义层返回「不在指标体系内 / 不支持该维度」时，才改用子智能体生成的 sql。"
             "返回给你的结果为紧凑 CSV，最多 240 行且受字节上限截断；不要同参重查。"
         )
     return ToolSpec(
@@ -440,7 +455,7 @@ def build_export_xlsx_tool() -> ToolSpec:
         if table is None:
             return ToolCallResult(
                 ok=False,
-                output="还没有可导出的查询结果。请先用 query_db 取得指定来源的结果。跨来源对照表需先关联工作簿和实验室结果，再导出。",
+                output="还没有可导出的查询结果。请先用 query_db 取得指定来源的结果。跨来源对照表需先关联工作簿和子智能体结果，再导出。",
             )
         if table.get("mock_enabled"):
             title = f"【演示数据】{title}"
@@ -589,10 +604,10 @@ def _restrict_sql_to_scope(
     if data_scope.denied:
         return ToolCallResult(ok=False, output="当前账号尚未获得数据范围授权，不能查询业务数据。请告知用户联系管理员。")
     if source.get("lab_provider") == "bootcamp":
-        # Bootcamp 模式下这里只回放实验室执行过的 SQL，结果已聚合，没法再按范围过滤
+        # Bootcamp 模式下这里只回放子智能体执行过的 SQL，结果已聚合，没法再按范围过滤
         return ToolCallResult(
             ok=False,
-            output="受数据范围限制的账号只能通过语义层查询（query_db 的 semantic 参数），不能使用实验室生成的 SQL。",
+            output="受数据范围限制的账号只能通过语义层查询（query_db 的 semantic 参数），不能使用子智能体生成的 SQL。",
         )
     try:
         published = context.dependency("semantic_layer")
@@ -694,10 +709,10 @@ def build_knowledge_search_tool() -> ToolSpec:
     return ToolSpec(
         name="knowledge_search",
         description=(
-            "检索知识库：按语义召回业务知识、实验室文档与个人记忆。"
+            "检索知识库：按语义召回业务知识、子智能体文档与个人记忆。"
             "在查数前先检索口径/指标定义，可以避免用错口径。"
             "概念/定义类问题只在这里和 knowledge_read 里找答案；"
-            "检索不到时用 ask_user 向用户澄清，不要改问实验室。"
+            "检索不到时用 ask_user 向用户澄清，不要改问子智能体。"
         ),
         parameters={
             "type": "object",
@@ -727,7 +742,7 @@ def build_bailian_recall_tool(allowed_labs: Sequence[str]) -> ToolSpec:
                 output=f"lab_type 必须是 {' / '.join(lab_ids)} 之一。",
             )
         if not lab_type:
-            return ToolCallResult(ok=False, output="缺少必填参数 lab_type（实验室名称）。")
+            return ToolCallResult(ok=False, output="缺少必填参数 lab_type（子智能体名称）。")
         try:
             recall = context.dependency("bailian_recall")
             text = str(recall(query, lab_type) or "").strip()
@@ -764,7 +779,7 @@ def build_bailian_recall_tool(allowed_labs: Sequence[str]) -> ToolSpec:
         },
         "lab_type": {
             "type": "string",
-            "description": "对应实验室名称，与 ask_lab 的 lab_id 相同",
+            "description": "对应子智能体名称，与 ask_lab 的 lab_id 相同",
         },
     }
     if enum:
@@ -925,7 +940,7 @@ def build_knowledge_read_tool(root: Path) -> ToolSpec:
                     ok=False,
                     output=(
                         "目标不存在或不是 markdown 知识文档。"
-                        "本 POC 实验室文档请读 labs/surgery.md。"
+                        "本 POC 子智能体文档请读 labs/surgery.md。"
                     ),
                 )
             target = matches[0].resolve()
@@ -946,7 +961,7 @@ def build_knowledge_read_tool(root: Path) -> ToolSpec:
         name="knowledge_read",
         description=(
             "读取知识文档：path 为空时列出知识目录下全部 markdown 文件；"
-            "传相对路径时返回该文档全文。用于查看实验室说明、业务口径等。"
+            "传相对路径时返回该文档全文。用于查看子智能体说明、业务口径等。"
         ),
         parameters={
             "type": "object",
@@ -981,11 +996,17 @@ _MEMORY_CATEGORY_HINTS = {
 #: Where a reviewed knowledge candidate should land once approved.
 _REVIEW_TARGETS = {
     "business": "通用业务知识",
-    "actual": "强生外科销售实验室（labs/surgery.md）",
-    "demand": "demand 实验室",
-    "ext_simple": "外部市场·简单 实验室",
-    "ext_complex": "外部市场·复杂 实验室",
+    "actual": "强生外科销售子智能体（labs/surgery.md）",
+    "demand": "demand 子智能体",
+    "ext_simple": "外部市场·简单 子智能体",
+    "ext_complex": "外部市场·复杂 子智能体",
 }
+
+_REVIEW_FOR_ADMINS_ONLY = (
+    "当前用户不是管理员：对话内容只能写入其个人记忆，不能沉淀为通用业务知识、知识库或语义层，"
+    "本次没有提交审核。如果这条内容适合作为用户自己的口径，请改用 scope=personal，"
+    "并告诉用户它只对该用户生效。"
+)
 
 #: Ledger entry kinds the model may write; the UI renders one tag per kind.
 LEDGER_ENTRY_KINDS = {
@@ -1084,18 +1105,26 @@ def build_update_ledger_tool() -> ToolSpec:
     )
 
 
-def build_memory_save_tool() -> ToolSpec:
+def build_memory_save_tool(*, can_review: bool = False) -> ToolSpec:
     """Persist one durable scope/preference the user stated in this turn.
 
-    Personal scope writes to the asker's own memory and takes effect at once;
-    review scope enters the knowledge review queue, because a shared business
-    definition must be approved by a human before it binds everyone else.
+    Personal scope writes to the asker's own memory and takes effect at once.
+    Review scope enters the knowledge review queue, because a shared business
+    definition must be approved by a human before it binds everyone else; only an
+    administrator may ask for that, so the tool offers it to administrators alone
+    and refuses it from anyone else whatever the arguments say.
     """
 
     async def execute(context: AgentToolContext, arguments: Mapping[str, Any]) -> ToolCallResult:
         scope = str(arguments.get("scope") or "").strip()
         if scope not in {"personal", "review"}:
             return ToolCallResult(ok=False, output="scope 必须是 personal 或 review。")
+        if scope == "review" and not _is_admin(context):
+            return ToolCallResult(
+                ok=False,
+                output=_REVIEW_FOR_ADMINS_ONLY,
+                payload={"scope": "review", "rejected": "not_admin"},
+            )
         content = str(arguments.get("content") or "").strip()
         if not 8 <= len(content) <= 2_000:
             return ToolCallResult(
@@ -1177,40 +1206,35 @@ def build_memory_save_tool() -> ToolSpec:
                 output=f"知识沉淀失败：{str(exc)[:400]}。不要重试同样的内容，可改写后再沉淀。",
             )
 
-    return ToolSpec(
-        name="memory_save",
-        description=(
-            "知识沉淀：把用户声明的称呼、身份职责、偏好、口径约定或纠偏持久化为可复用知识。"
-            "用户一说「记住…」「以后都…」「叫我…」「我负责…」就必须调用本工具，不要只口头确认。"
-            "scope=personal 直接写入提问者个人记忆（立即生效，之后每次回答前都会读取）；"
-            "scope=review 提交知识审核队列（共享口径/指标定义，人工审核后生效），"
-            "并用 target 指定去向（business 或对应实验室）。"
-            "只沉淀有复用价值的内容，不要沉淀一次性数字。"
-        ),
-        parameters={
-            "type": "object",
-            "properties": {
-                "scope": {
-                    "type": "string",
-                    "enum": ["personal", "review"],
-                    "description": (
-                        "personal=仅该用户的称呼/身份/偏好/习惯；review=共享业务口径/指标定义"
-                    ),
-                },
-                "content": {
-                    "type": "string",
-                    "description": (
-                        "完整口径描述：脱离对话上下文也能读懂，含适用范围（产品/时间/机构等）；"
-                        "称呼写成「称呼：罗氏小伙伴」。"
-                    ),
-                },
-                "category": {
-                    "type": "string",
-                    "enum": list(_MEMORY_CATEGORIES),
-                    "description": (
-                        "scope=personal 时的栏目：" + "；".join(_MEMORY_CATEGORY_HINTS.values())
-                    ),
-                },
+    properties: dict[str, Any] = {
+        "scope": {
+            "type": "string",
+            "enum": ["personal", "review"] if can_review else ["personal"],
+            "description": (
+                "personal=仅该用户的称呼/身份/偏好/习惯；review=共享业务口径/指标定义，"
+                "仅当用户明确要求共享时使用"
+                if can_review
+                else "personal=仅该用户的称呼/身份/偏好/习惯；对话内容只能写入个人记忆"
+            ),
+        },
+        "content": {
+            "type": "string",
+            "description": (
+                "完整口径描述：脱离对话上下文也能读懂，含适用范围（产品/时间/机构等）；"
+                "称呼写成「称呼：罗氏小伙伴」。"
+            ),
+        },
+        "category": {
+            "type": "string",
+            "enum": list(_MEMORY_CATEGORIES),
+            "description": (
+                "scope=personal 时的栏目：" + "；".join(_MEMORY_CATEGORY_HINTS.values())
+            ),
+        },
+    }
+    if can_review:
+        properties.update(
+            {
                 "title": {
                     "type": "string",
                     "description": "scope=review 时的短标题（2-60 字）",
@@ -1220,15 +1244,41 @@ def build_memory_save_tool() -> ToolSpec:
                     "enum": list(_REVIEW_TARGETS),
                     "description": (
                         "scope=review 时的去向：business=通用业务知识；"
-                        "actual/demand/ext_simple/ext_complex=对应实验室文档；默认 business"
+                        "actual/demand/ext_simple/ext_complex=对应子智能体文档；默认 business"
                     ),
                 },
                 "why": {"type": "string", "description": "沉淀理由（可选）"},
-            },
+            }
+        )
+    description = (
+        "知识沉淀：把用户声明的称呼、身份职责、偏好、口径约定或纠偏持久化为可复用知识。"
+        "用户一说「记住…」「以后都…」「叫我…」「我负责…」就必须调用本工具，不要只口头确认。"
+        "默认 scope=personal，写入提问者个人记忆（立即生效，之后每次回答前都会读取）。"
+        "仅当用户明确要求共享（如「记到通用业务知识 / 知识库 / 指标定义，供所有人使用」）时，"
+        "才用 scope=review 提交知识审核队列（人工审核后生效），并用 target 指定去向"
+        "（business 或对应子智能体）；用户没有明确要求共享时一律用 personal。"
+        "只沉淀有复用价值的内容，不要沉淀一次性数字。"
+        if can_review
+        else "知识沉淀：把用户声明的称呼、身份职责、偏好、口径约定或纠偏写入提问者的个人记忆。"
+        "用户一说「记住…」「以后都…」「叫我…」「我负责…」「我最近在…」就必须调用本工具，不要只口头确认。"
+        "对话内容只维护该用户自己的个人记忆，不要沉淀成通用业务知识、知识库或指标定义。"
+        "只沉淀有复用价值的内容，不要沉淀一次性数字。"
+    )
+    return ToolSpec(
+        name="memory_save",
+        description=description,
+        parameters={
+            "type": "object",
+            "properties": properties,
             "required": ["scope", "content"],
         },
         executor=execute,
     )
+
+
+def _is_admin(context: AgentToolContext) -> bool:
+    principal = getattr(context, "principal", None)
+    return principal is not None and principal.has_role(Role.ADMIN)
 
 
 def build_ask_user_tool(*, recommend_choices: bool = True) -> ToolSpec:
@@ -1402,3 +1452,139 @@ __all__ = [
     "build_update_ledger_tool",
     "snapshot_query_table",
 ]
+
+
+#: lab_query 最多尝试几个候选：第一个能执行的即返回，不靠模型反复重试
+_LAB_QUERY_MAX_CANDIDATES = 3
+_LAB_SOURCE_KEYS = (
+    "lab_provider",
+    "mock_enabled",
+    "lab_id",
+    "question",
+    "lab_session_id",
+    "loop_prompts",
+    "attach_upstream",
+)
+
+
+def build_lab_query_tool(
+    allowed_labs: Sequence[str],
+    *,
+    knowledge_root: Path,
+    max_sales_month: str | None = None,
+    query_dependency: str = "query_db",
+) -> ToolSpec:
+    """一步问实验室：生成候选 SQL → 只读校验与范围改写 → 立即执行，返回 SQL 与数据行。
+
+    主智能体拆好原子问题后直接调用，不再经过嵌套的子智能体循环：
+    一次工具调用就是一次实验室往返，省掉子智能体的推理步、台账噪音与补执行回合。
+    """
+
+    ask_lab = build_ask_lab_tool(
+        allowed_labs, knowledge_root=knowledge_root, max_sales_month=max_sales_month
+    )
+
+    async def execute(context: AgentToolContext, arguments: Mapping[str, Any]) -> ToolCallResult:
+        generated = await ask_lab.executor(context, arguments)
+        if not generated.ok:
+            return generated
+        payload = generated.payload
+        candidates = payload.get("candidates") or []
+        source = {key: payload[key] for key in _LAB_SOURCE_KEYS if key in payload}
+        provider = str(source.get("lab_provider") or "")
+        dialect = {"gilead": "postgres", "xlsx": "sqlite"}.get(provider, "mysql")
+        query = context.dependency(query_dependency)
+        errors: list[str] = []
+        for candidate in candidates[:_LAB_QUERY_MAX_CANDIDATES]:
+            number = candidate.get("candidate_no")
+            sql = str(candidate.get("sql") or "").strip()
+            rejection = _check_select_only(sql, dialect)
+            if rejection is not None:
+                errors.append(f"候选 {number}：{rejection}")
+                continue
+            restricted = _restrict_sql_to_scope(context, sql, dialect, source)
+            if isinstance(restricted, ToolCallResult):
+                # 权限拒绝不给兜底：换候选也绕不过范围
+                return restricted
+            sql = restricted
+            try:
+                columns, rows, truncated, duration_ms = query(sql, MAX_EXPORT_ROWS)
+                source_for = getattr(getattr(query, "__self__", None), "source_for", None)
+                if callable(source_for):
+                    source.update(source_for(sql))
+            except Exception as exc:  # noqa: BLE001 — 执行失败是事实，回给模型
+                errors.append(f"候选 {number}：{str(exc)[:300]}")
+                continue
+            table, notes = _render_rows(columns, rows, truncated, context)
+            suffix = f"\n（{'；'.join(notes)}）" if notes else ""
+            narrative = str(candidate.get("narrative") or "").strip()
+            header = f"实验室已生成并执行候选 {number}。"
+            if narrative:
+                header += f"口径：{narrative[:300]}\n"
+            header += (
+                "查询成功，但结果为空（没有匹配的数据）。可尝试放宽条件或更换口径。"
+                if not columns and not rows
+                else f"查询成功，共 {len(rows)} 行，耗时 {duration_ms}ms：\n"
+            )
+            return ToolCallResult(
+                ok=True,
+                output=header + "\n".join(table) + suffix,
+                payload={
+                    **source,
+                    "sql": sql,
+                    "columns": list(columns),
+                    "rows": [list(row) for row in rows],
+                    "truncated": truncated,
+                    "duration_ms": duration_ms,
+                    "candidate_no": number,
+                    "candidates": candidates,
+                },
+            )
+        return ToolCallResult(
+            ok=False,
+            output=(
+                "实验室生成的候选 SQL 都未能执行："
+                + "；".join(errors)[:800]
+                + "。请换一种问法重试一次 lab_query，仍失败则如实说明，"
+                "不要反复调用。"
+            ),
+            payload={**source, "candidates": candidates, "errors": errors},
+        )
+
+    enum = list(allowed_labs)
+    return ToolSpec(
+        name="lab_query",
+        description=(
+            "一步问实验室并直接执行：把一个原子化的查数问题交给实验室，系统取回候选 SQL、"
+            "校验只读与数据范围后立即执行，返回已执行的 SQL 与数据行（紧凑 CSV）。"
+            "用于维度真值探测（编码→名称、distinct 取值）和语义层覆盖不了的兜底查数；"
+            "分析 SQL 一律走 query_db(semantic)。只接受答案可从数据库取出的查数问题，"
+            "概念/口径问题改用 knowledge_search / knowledge_read。"
+            "返回的结果行已执行，可直接作为事实；完整结果用 export_xlsx 导出。"
+            "递进的下一跳可设 attach_upstream=true，"
+            "由系统把上一跳已执行 SQL 与结果写入实验室上下文。"
+            "失败时换一种问法重试一次即可，不要反复调用。"
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "question": {
+                    "type": "string",
+                    "description": "原子化问题：单一意图、包含产品/时间/口径等关键要素",
+                },
+                "lab_id": {"type": "string", "enum": enum, "description": "目标实验室"},
+                "remark": {
+                    "type": "string",
+                    "description": "可选：补充备注，如已确认的口径、已确认的查询条件",
+                },
+                "attach_upstream": {
+                    "type": "boolean",
+                    "description": (
+                        "本问要以上一跳已核验的结果集为过滤条件时为 true；第一跳或无关时为 false。"
+                    ),
+                },
+            },
+            "required": ["question", "lab_id"],
+        },
+        executor=execute,
+    )

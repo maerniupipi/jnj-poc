@@ -129,8 +129,8 @@ export function formatSqls(sqls) {
 
 export function formatLabs(labs) {
   return labs.map((item, index) => [
-    `===== 实验室 ${index + 1} =====`,
-    `实验室：${item.lab_id || ''}`,
+    `===== 子智能体 ${index + 1} =====`,
+    `子智能体：${item.lab_id || ''}`,
     `session_id：${item.session_id || ''}`,
     item.question ? `问题：${item.question}` : '',
   ].filter(Boolean).join('\n')).join('\n\n')

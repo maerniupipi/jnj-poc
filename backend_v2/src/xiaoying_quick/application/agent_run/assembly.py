@@ -23,6 +23,7 @@ from xiaoying_quick.application.agent_run.tools import (
     build_export_xlsx_tool,
     build_knowledge_read_tool,
     build_knowledge_search_tool,
+    build_lab_query_tool,
     build_memory_save_tool,
     build_query_db_tool,
     build_update_ledger_tool,
@@ -62,6 +63,7 @@ def build_primitive_tools(
     lab_provider: str | None = None,
     mock_enabled: bool = False,
     semantic_enabled: bool = False,
+    memory_can_review: bool = False,
 ) -> dict[str, ToolSpec]:
     labs = tuple(lab_ids)
     primitives = {
@@ -79,7 +81,7 @@ def build_primitive_tools(
         "field_recall": build_field_recall_tool(),
         "value_recall": build_value_recall_tool(),
         "knowledge_read": build_knowledge_read_tool(knowledge_root),
-        "memory_save": build_memory_save_tool(),
+        "memory_save": build_memory_save_tool(can_review=memory_can_review),
         "ask_user": build_ask_user_tool(),
         "update_ledger": build_update_ledger_tool(),
     }
@@ -98,8 +100,11 @@ def build_primitive_tools(
             remote,
             name="generate_sql",
             executor=generate,
-            description=f"通过当前配置的 {lab_provider} 实验室生成 SQL。必须指定 lab_id；"
+            description=f"通过当前配置的 {lab_provider} 子智能体生成 SQL。必须指定 lab_id；"
             "返回后将原始候选 SQL 交给主智能体 query_db 获取结果。",
+        )
+        primitives["lab_query"] = build_lab_query_tool(
+            labs, knowledge_root=knowledge_root, max_sales_month=max_sales_month
         )
         if lab_provider == "bootcamp" and not mock_enabled:
             for name in (
@@ -168,15 +173,15 @@ def assemble_tool_registry(
             spec=replace(
                 profile.spec,
                 tool_description=(
-                    f"调用当前选择的 {lab_provider} 实验室取得候选 SQL。返回后必须 query_db。"
+                    f"调用当前选择的 {lab_provider} 子智能体取得候选 SQL。返回后必须 query_db。"
                 ),
                 system_prompt=(
-                    f"你是实验室智能体，当前连接为 {lab_provider}。用中文完成任务。"
-                    "调用 generate_sql 或 ask_lab 将原子化查数问题发送到所选实验室；"
+                    f"你是子智能体，当前连接为 {lab_provider}。用中文完成任务。"
+                    "调用 generate_sql 或 ask_lab 将原子化查数问题发送到所选子智能体；"
                     "这两个工具都通过当前平台运行，不自行生成或改写SQL。"
                     "必须根据问题选择lab_id，原样返回候选SQL和简短口径给主智能体query_db。"
                     "不需要先读取本地数据库结构；缺少要素时说明缺什么。"
-                    "今天是 {today}。可用实验室：{labs}。"
+                    "今天是 {today}。可用子智能体：{labs}。"
                 ),
             ),
         )
@@ -276,7 +281,7 @@ def _delegate_parameters(spec: AgentSpec) -> dict[str, Any]:
                 },
                 "lab_id": {
                     "type": "string",
-                    "description": "目标实验室，可选",
+                    "description": "目标子智能体，可选",
                 },
             },
             "required": ["question"],
@@ -291,7 +296,7 @@ def _delegate_parameters(spec: AgentSpec) -> dict[str, Any]:
                 },
                 "lab_type": {
                     "type": "string",
-                    "description": "对应实验室名称，可选",
+                    "description": "对应子智能体名称，可选",
                 },
             },
             "required": ["query"],

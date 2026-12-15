@@ -212,7 +212,8 @@ test('nested sub-agent events attach under the parent tool call', () => {
   })
   const tool = message.steps[0].tools[0]
   assert.equal(tool.kind, 'agent')
-  assert.equal(tool.child.agentName, '实验室智能体')
+  // 旧事件带旧称「实验室智能体」，展示时应映射为「子智能体」
+  assert.equal(tool.child.agentName, '子智能体')
   assert.equal(tool.child.steps[0].thinking.text, '先核对口径')
   assert.equal(tool.child.steps[0].tools[0].name, 'ask_lab')
   assert.equal(tool.child.status, 'done')
@@ -266,7 +267,7 @@ test('tool calls attach to their step and resolve with the result', () => {
     payload: { step: 1, call_id: 'call-1', name: 'ask_lab', arguments: { lab_id: 'actual', question: '今年销量' } },
   })
   const [tool] = message.steps[0].tools
-  assert.equal(tool.label, '实验室')
+  assert.equal(tool.label, '子智能体')
   assert.equal(tool.state, 'running')
   assert.match(tool.summary, /强生外科销售/)
 

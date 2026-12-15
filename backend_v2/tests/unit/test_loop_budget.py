@@ -21,7 +21,7 @@ def test_explicit_budget_caps_ledger_knowledge_lab_query() -> None:
     counts = {}
     for _ in range(budget.max_lab or 0):
         budget.record("generate_sql", counts)
-    assert "实验室" in (budget.deny("ask_lab", counts) or "")
+    assert "子智能体" in (budget.deny("ask_lab", counts) or "")
 
     counts = {}
     for _ in range(budget.max_query_db or 0):

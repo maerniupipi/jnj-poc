@@ -63,7 +63,7 @@ from xiaoying_quick.infrastructure.persistence.repositories.semantic import (
 from xiaoying_quick.infrastructure.persistence.repositories.runs import (
     SqlAlchemyRunRepository,
 )
-from xiaoying_quick.modules.identity.contracts import AuthenticatedPrincipal
+from xiaoying_quick.modules.identity.contracts import AuthenticatedPrincipal, Role
 from xiaoying_quick.infrastructure.search import SqlAlchemyKnowledgeRecallSource
 from xiaoying_quick.infrastructure.secrets import LocalFernetSecretStore
 from xiaoying_quick.infrastructure.source_db import (
@@ -167,7 +167,8 @@ def build_lab_port(
                         timeout_seconds=connection.timeout_seconds,
                         user_id=connection.user_id,
                         space_id=connection.space_id,
-                        allow_insecure_http=settings.environment != "production",
+                            allow_insecure_http=settings.environment != "production"
+                            or settings.lab_allow_insecure_http,
                         max_response_bytes=settings.lab_max_response_bytes,
                     )
                 )
@@ -261,14 +262,15 @@ def build_agent_service(
     runtime_prompt = ""
     if provider:
         runtime_prompt = (
-            f"\n\n当前实验室平台：{provider}。查数先使用实验室智能体或 generate_sql/ask_lab，"
+            f"\n\n当前子智能体平台：{provider}。查数先使用子智能体或 generate_sql/ask_lab，"
             "再把返回的SQL原样交给query_db。"
         )
         if provider == "bootcamp":
             runtime_prompt += (
                 "Bootcamp自行完成知识召回和查库，不调用百炼召回。query_db读取同次平台执行证据；"
                 "它不能执行自行改写的SQL，查询条件变化时必须重新调用实验室。"
-                "即便MAX/MIN日期或枚举探测也必须先ask_lab生成SQL，不能直接手写query_db。"
+                "即便MAX/MIN日期或枚举探测也必须由实验室生成SQL：直接用 lab_query 一步取回结果，"
+                "或先 generate_sql / ask_lab 再 query_db，不能直接手写query_db。"
             )
             if isinstance(lab_port, BootcampLabAdapter):
                 query_db = lab_port.execute
@@ -277,7 +279,7 @@ def build_agent_service(
                 settings.secret_store_path.parent / "demo-labs-v1.sqlite"
             )
             query_db = local_source.execute
-            runtime_prompt = f"\n\n{DEMO_NOTICE}\n通过实验室工具生成SQL，再调用query_db查演示库。"
+            runtime_prompt = f"\n\n{DEMO_NOTICE}\n通过子智能体工具生成SQL，再调用query_db查演示库。"
     artifacts = SqlAlchemyArtifactRepository(database)
     from xiaoying_quick.application.agent_run.business_knowledge import business_knowledge_tools
     from xiaoying_quick.application.agent_run.mode_prompts import (
@@ -319,7 +321,7 @@ def build_agent_service(
         chatbot_label = bot["name"]
         knowledge_document_ids = bot.get("knowledge_document_ids") or []
         if not knowledge_document_ids and bot.get("lab_ids"):
-            # 未显式绑定知识的实验室助手默认放行全部已发布知识，避免空白名单让检索/读取空转
+            # 未显式绑定知识的子智能体助手默认放行全部已发布知识，避免空白名单让检索/读取空转
             knowledge_document_ids = _default_knowledge_document_ids(database)
         lab_ids = tuple(value for value in lab_ids if value in bot.get("lab_ids", []))
         current_ids = bot_store.active_workbook_ids(bot, run_record.owner_user_id)
@@ -437,7 +439,7 @@ def build_agent_service(
     if semantic_layer is not None and not semantic_enabled:
         # 没有直连数据源时不能按语义层取数，但口径仍以它为准（md 已不再重复指标定义）
         mode_prompt += (
-            "\n\n## 指标口径（只读参考，取数仍走实验室）\n"
+            "\n\n## 指标口径（只读参考，取数仍走子智能体）\n"
             + prompt_catalog(semantic_layer[0], version=semantic_layer[1])
         )
     if semantic_enabled:
@@ -448,14 +450,15 @@ def build_agent_service(
             mode_prompt += (
                 "\n注意：上文说 query_db 只回放 Bootcamp 证据、不能执行自写 SQL——"
                 "query_db(semantic=...) 和 query_db(compose=...) 例外，它们由语义层编译后直连业务库执行。"
-                "generate_sql / agent_lab_sql 用于维度真值探测（distinct 取值/编码→名称），"
-                "探测 SQL 可作为 compose 的 sql_parts 参与拼接；分析 SQL 一律交给语义层；实验室失败不要反复重试。"
+                "lab_query 用于维度真值探测（实验室生成并执行 distinct 取值/编码→名称），一步取回结果；"
+                "探测 SQL 可作为 compose 的 sql_parts 参与拼接；分析 SQL 一律交给语义层；"
+                "lab_query 失败不要反复重试。"
             )
     # 行级数据范围：XLSX / gilead 入口查的是用户自己的文件或独立数据源，不套
     data_scope = None if provider in ("xlsx", "gilead") else resolve_scope(database, principal)
     if data_scope is not None:
         mode_prompt += scope_prompt(data_scope, semantic_layer[0] if semantic_layer else None)
-        # 实验室在外部平台执行、结果已聚合，没法事后过滤；字段取值召回会列出别人范围内的值
+        # 子智能体在外部平台执行、结果已聚合，没法事后过滤；字段取值召回会列出别人范围内的值
         blocked_tool_names = (*(blocked_tool_names or ()), *SCOPE_BLOCKED_TOOLS)
     primitives = build_primitive_tools(
         lab_ids=lab_ids,
@@ -464,6 +467,8 @@ def build_agent_service(
         lab_provider=provider,
         mock_enabled=connection.mock_enabled,
         semantic_enabled=semantic_enabled,
+        # 对话只维护个人记忆；把口径沉淀进知识库要管理员明确要求
+        memory_can_review=principal is not None and principal.has_role(Role.ADMIN),
     )
     knowledge_tools = business_knowledge_tools(knowledge_document_ids)
     if run_record:
@@ -483,19 +488,20 @@ def build_agent_service(
             direct.append(build_inspect_workbook_tool())
             workbook_query = build_query_db_tool(query_dependency="workbook_query", provider="xlsx")
             mode_prompt = (
-                "\n当前为实验室与工作簿组合助手。按问题选择来源：工作簿直接使用 query_db(source=xlsx)，"
+                "\n当前为子智能体与工作簿组合助手。按问题选择来源：工作簿直接使用 query_db(source=xlsx)，"
                 "用双引号引用中文列，使用 schema 中完整 wb_ 表名，一条 SELECT 可以关联多个 sheet。"
-                "DDI 数据库必须在本轮先由 SQL 实验室生成原子 SQL，再使用 query_db(source=lab)。"
+                "DDI 数据库必须在本轮先由 SQL 子智能体生成原子 SQL，再使用 query_db(source=lab)。"
                 "跨来源对比先通过 knowledge_search、knowledge_read 确认业务指标的来源、计算公式和粒度。"
                 "把原文确认的表、字段、单位与期间写进 generate_sql 的原子问题，仅传业务库一侧的取数条件。"
-                "执行实验室查询后会返回本轮可关联的 lab_artifact_ 表名。然后用 source=xlsx 在一条 "
+                "执行子智能体查询后会返回本轮可关联的 lab_artifact_ 表名。"
+                "然后用 source=xlsx 在一条 "
                 "SELECT 中引用工作簿表和该结果表，按实际共同键或对单行汇总做 CROSS JOIN，执行差额、比率或对比。"
                 "两侧先聚合到相同期间、维度和单位，返回实际算出的结果。"
                 "工作簿的 column_types 与 columns 位置一一对应；文字年月用引号过滤，关联键要显式转换到相同类型。"
                 "若取数粒度不对或关联键为空，将多期拆成独立的单期问题重新调用 generate_sql；"
                 "单期结果没有期间列时可以在引用该编号时加上对应期间常量，再 UNION ALL 到同一张结果表。"
                 "外连接保留未匹配的业务金额为 NULL，注明缺少实际或计划，不用 0 补齐。"
-                "明确标注工作簿和实验室的数值、示例数据和缺失匹配。"
+                "明确标注工作簿和子智能体的数值、示例数据和缺失匹配。"
             )
         clarification = lab_port.clarification_tool(
             primitives["ask_user"], run_record.question if run_record else ""
@@ -558,8 +564,8 @@ def build_agent_service(
         mode_prompt += f"\n\n## 本次使用的分析模板 · {selected.name}\n{selected.prompt}"
         mode_prompt += (
             "\n分析模板只描述方法。按本次提问、当前授权和已绑定来源重新查数。"
-            "数据库的每个原子问题先由 SQL 实验室生成 SQL，再组合、校验、执行；"
-            "召回实验室只解释术语和取值。工作簿仅使用本次可访问的文件。"
+            "数据库的每个原子问题先由 SQL 子智能体生成 SQL，再组合、校验、执行；"
+            "召回子智能体只解释术语和取值。工作簿仅使用本次可访问的文件。"
             "模板中的旧结论、执行标识和 SQL 不可作为本次证据。"
         )
         if (
@@ -675,7 +681,7 @@ def build_agent_service(
 
 def _disabled_remote_recall(query: str, lab_type: str) -> str:
     del query, lab_type
-    raise LabUnavailableError("当前实验室连接不使用百炼召回")
+    raise LabUnavailableError("当前子智能体配置不使用百炼召回")
 
 
 def _agent_query_fn(settings: Settings, database: Session, app: FastAPI):
@@ -703,8 +709,8 @@ def _agent_query_fn(settings: Settings, database: Session, app: FastAPI):
 class SemanticExecutor:
     """语义层编译 SQL 的直连只读执行器。
 
-    Bootcamp 模式下 query_db(sql=...) 只回放实验室本次执行过的 SQL 证据，跑不了语义层编译出的
-    SQL，所以这里绕开实验室，直接用「数据源」页配置的只读连接（其次 AZAI）。
+    Bootcamp 模式下 query_db(sql=...) 只回放子智能体本次执行过的 SQL 证据，跑不了语义层编译出的
+    SQL，所以这里绕开子智能体，直接用「数据源」页配置的只读连接（其次 AZAI）。
     """
 
     execute: Callable[[str, int], tuple]
@@ -716,6 +722,7 @@ SCOPE_BLOCKED_TOOLS = (
     "ask_lab",
     "generate_sql",
     "agent_lab_sql",
+    "lab_query",
     "agent_bailian",
     "bailian_recall",
     "value_recall",
@@ -763,7 +770,7 @@ def build_semantic_executor(app: FastAPI, database: Session) -> SemanticExecutor
 
 
 def _default_knowledge_document_ids(database: Session) -> list[str]:
-    """未绑定知识的实验室助手的默认白名单：全部已发布文档（含 reference 类实验室文档）。"""
+    """未绑定知识的子智能体助手的默认白名单：全部已发布文档（含 reference 类子智能体文档）。"""
     from xiaoying_quick.modules.knowledge.library import published_documents
 
     docs = published_documents(

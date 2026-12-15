@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  MAX_RULE_VALUES,
   ROLE_OPTIONS,
   buildRules,
+  defaultSelection,
   filterOptions,
   filterUsers,
   grantsNothing,
@@ -16,10 +18,14 @@ import {
   prefixSuggestion,
   userScopeStatus,
   prefixCoverage,
+  primaryDimension,
   roleScopeHint,
   ruleSummary,
   scopeModeLabel,
+  selectAllValues,
   splitCodes,
+  stableRules,
+  switchDimension,
   userLabel,
 } from '../src/utils/dataPermission.js'
 import { api, setAccessToken } from '../src/api/backend.js'
@@ -218,6 +224,116 @@ test('role update hits the dedicated endpoint with only the role', async () => {
     await api.updateUserRole('u/1', 'user')
     assert.deepEqual(requests, [{ url: '/api/v2/auth/users/u%2F1/role', method: 'PUT', body: JSON.stringify({ role: 'user' }) }])
   } finally {
+    globalThis.fetch = previousFetch
+  }
+})
+
+test('group payload builds rules for the dimension being edited', () => {
+  const body = groupPayload({
+    name: '仅生物外科', description: '', all_data: false, dimension: 'bu',
+    codes: ['BIO'], prefixes: [], others: [], member_ids: ['u1'],
+  })
+  assert.deepEqual(body.rules, [{ dimension: 'bu', op: 'in', values: ['BIO'] }])
+  // 没写维度时仍按组织，保持既有行为
+  assert.deepEqual(groupPayload({ name: 'x', codes: ['A01'] }).rules, [{ dimension: 'org', op: 'in', values: ['A01'] }])
+})
+
+test('switching the edited dimension keeps the other dimensions rules', () => {
+  const bu = { dimension: 'bu', op: 'in', values: ['BIO'] }
+  const form = { dimension: 'org', codes: ['A01'], prefixes: ['CN'], others: [bu], member_ids: [] }
+  const switched = switchDimension(form, 'bu')
+  assert.equal(switched.dimension, 'bu')
+  assert.deepEqual(switched.codes, ['BIO'])
+  assert.deepEqual(switched.prefixes, [])
+  assert.deepEqual(switched.others, [
+    { dimension: 'org', op: 'in', values: ['A01'] },
+    { dimension: 'org', op: 'prefix', values: ['CN'] },
+  ])
+  // 两个维度都在，后端按「且」处理
+  const rules = groupPayload({ ...form, ...switched, name: 'g' }).rules
+  assert.deepEqual(rules.map(r => r.dimension), ['bu', 'org', 'org'])
+  // 切回组织，原来的取值和前缀都还在
+  const back = switchDimension({ ...form, ...switched }, 'org')
+  assert.deepEqual(back.codes, ['A01'])
+  assert.deepEqual(back.prefixes, ['CN'])
+  assert.deepEqual(back.others, [bu])
+})
+
+test('switching dimension back and forth is not an unsaved change', () => {
+  const rules = [
+    { dimension: 'org', op: 'in', values: ['A01'] },
+    { dimension: 'bu', op: 'in', values: ['BIO'] },
+  ]
+  const form = { name: 'g', description: '', all_data: false, member_ids: [], ...orgSelection(rules, 'org'), dimension: 'org' }
+  const before = JSON.stringify(groupPayload(form))
+  const there = switchDimension(form, 'bu')
+  const back = switchDimension({ ...form, ...there }, 'org')
+  assert.equal(JSON.stringify(groupPayload({ ...form, ...back })), before)
+  assert.deepEqual(
+    stableRules([{ dimension: 'bu', op: 'in', values: ['B'] }, { dimension: 'org', op: 'in', values: ['A'] }]),
+    [{ dimension: 'bu', op: 'in', values: ['B'] }, { dimension: 'org', op: 'in', values: ['A'] }],
+  )
+})
+
+test('a group opens on the dimension its rules already use', () => {
+  assert.equal(primaryDimension([{ dimension: 'bu', op: 'in', values: ['BIO'] }]), 'bu')
+  assert.equal(primaryDimension([{ dimension: 'province', op: 'in', values: ['Jiangsu'] }]), 'province')
+  assert.equal(primaryDimension([]), 'org')
+  assert.equal(primaryDimension(undefined), 'org')
+  assert.equal(primaryDimension([{ op: 'in', values: ['A'] }], 'bu'), 'bu')
+})
+
+test('hidden and public models follow the selected dimension', () => {
+  const dimensions = [
+    { id: 'org', uncovered_models: [{ id: 'nts', label: 'NTS', public: true }, { id: 'lt', label: 'LT', public: true }] },
+    { id: 'bu', uncovered_models: [{ id: 'lt', label: 'LT', public: true }, { id: 'cal', label: '日历', public: false }] },
+  ]
+  assert.deepEqual(hiddenModels(dimensions, 'org'), [])
+  assert.deepEqual(publicModels(dimensions, 'org').map(m => m.id), ['nts', 'lt'])
+  assert.deepEqual(hiddenModels(dimensions, 'bu').map(m => m.id), ['cal'])
+  assert.deepEqual(publicModels(dimensions, 'bu').map(m => m.id), ['lt'])
+})
+
+test('select all merges the filtered values and skips the ones a prefix already covers', () => {
+  const options = [{ value: 'CN10' }, { value: 'CN11' }, { value: 'US1' }]
+  assert.deepEqual(selectAllValues(options, ['US1'], []), ['US1', 'CN10', 'CN11'])
+  assert.deepEqual(selectAllValues(options, ['CN10', 'CN10'], []), ['CN10', 'CN11', 'US1'])
+  assert.deepEqual(selectAllValues(options, [], ['CN']), ['US1'])
+  assert.deepEqual(selectAllValues(options, [], ['CN', 'US']), [])
+  assert.deepEqual(selectAllValues([], ['A'], []), ['A'])
+  assert.deepEqual(selectAllValues(undefined, undefined, undefined), [])
+  assert.equal(MAX_RULE_VALUES, 2000)
+})
+
+test('a dimension nobody picked yet defaults to every value checked', () => {
+  const options = [{ value: 'BIO' }, { value: 'WCH' }, { value: 'ENDO' }]
+  assert.deepEqual(defaultSelection(options, [], []), ['BIO', 'WCH', 'ENDO'])
+  // 已有选择原样保留，绝不悄悄扩大谁的范围
+  assert.deepEqual(defaultSelection(options, ['BIO'], []), ['BIO'])
+  assert.deepEqual(defaultSelection(options, [], ['CN']), [])
+  // 读不到取值、或超过单条规则上限时不自动全选（存不下）
+  assert.deepEqual(defaultSelection([], [], []), [])
+  const many = Array.from({ length: MAX_RULE_VALUES + 1 }, (_, i) => ({ value: `V${i}` }))
+  assert.deepEqual(defaultSelection(many, [], []), [])
+})
+
+test('option values are read for the selected dimension', async () => {
+  const previousFetch = globalThis.fetch
+  const requests = []
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url: String(url), method: options.method })
+    return new Response(JSON.stringify({ items: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }
+  try {
+    setAccessToken('perm-token')
+    await api.dataPermissionOptions('bu')
+    await api.dataPermissionOptions('province')
+    assert.deepEqual(requests.map(r => r.url), [
+      '/api/v2/admin/data-permissions/options?dimension=bu',
+      '/api/v2/admin/data-permissions/options?dimension=province',
+    ])
+  } finally {
+    setAccessToken('')
     globalThis.fetch = previousFetch
   }
 })

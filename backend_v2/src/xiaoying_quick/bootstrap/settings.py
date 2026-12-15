@@ -64,6 +64,8 @@ class Settings(BaseSettings):
     lab_endpoint_url: str | None = None
     lab_default_provider: Literal["bailian", "bootcamp"] = "bailian"
     lab_bootcamp_endpoint_url: str | None = None
+    # 生产模式默认要求 Bootcamp 走 HTTPS；平台只提供明文 HTTP 时由部署方显式放行（凭证会明文传输）
+    lab_allow_insecure_http: bool = False
     lab_actual_token: SecretStr | None = None
     lab_demand_token: SecretStr | None = None
     lab_ext_simple_token: SecretStr | None = None

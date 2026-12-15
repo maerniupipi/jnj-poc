@@ -5,7 +5,7 @@ export const TOOL_PARAMETER_TYPES = [
 
 export const REGISTER_SOURCE_LABELS = {
   workflow: '工作流',
-  lab: '实验室',
+  lab: '子智能体',
   third_party: '第三方接口',
 }
 

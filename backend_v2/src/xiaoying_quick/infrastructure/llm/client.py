@@ -343,7 +343,7 @@ class ChatCompletionClient:
                 ToolCallFragment(
                     id=slot["id"] or f"call_{request_id}_{index}",
                     name=slot["name"],
-                    arguments=slot["arguments"] or "{}",
+                    arguments=_json_arguments(slot["arguments"]),
                 )
                 for index, slot in sorted(calls.items())
                 if slot["name"]
@@ -715,6 +715,25 @@ def _serialize_turn(turn: ChatTurn) -> dict[str, Any]:
             ]
         return message
     return {"role": turn.role, "content": turn.content}
+
+
+def _json_arguments(raw: str) -> str:
+    """Return the streamed argument text only when it is JSON the provider accepts back.
+
+    The assembled call is echoed into the next request as ``function.arguments``; a
+    non-JSON string there makes the provider reject the whole conversation. An empty
+    object keeps the turn alive: the tool reports the missing parameters and the model
+    can issue a well-formed call again.
+    """
+
+    text = raw or ""
+    if not text.strip():
+        return "{}"
+    try:
+        json.loads(text)
+    except (TypeError, ValueError):
+        return "{}"
+    return text
 
 
 def _delta_tool_calls(raw: object) -> tuple[tuple[int, str, str, str], ...]:

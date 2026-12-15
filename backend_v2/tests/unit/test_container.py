@@ -66,7 +66,6 @@ def test_agent_service_composition_wires_the_full_loop(
             "memory_save",
             "ask_user",
             "update_ledger",
-            "agent_lab_sql",
             "agent_bailian",
         }
         assert agent._tool_dependencies["local_source"] is not None

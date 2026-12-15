@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { TEMPLATE, compose, parse, reconcile, sectionLabel, sortEntries } from '../src/utils/memoryDoc.js'
+import { EMPTY_SECTION_NOTE, SECTION_ORDER, TEMPLATE, compose, parse, reconcile, sectionLabel, sortEntries } from '../src/utils/memoryDoc.js'
 
 const entry = (id, category, content, created_at) => ({ id, category, content, created_at })
 
@@ -13,7 +13,7 @@ test('the document has the sections of the memory panel, in order', () => {
   ])
   assert.equal(
     compose(entries),
-    '## 称呼\n- 称呼：罗氏小伙伴\n\n## 关于我\n- 负责华东区和 CL\n\n## 偏好\n- 先给结论\n\n## 在做的事\n- 近期提问偏好：指标侧重同比\n',
+    '## 称呼\n- 称呼：罗氏小伙伴\n\n## 关于我\n- 负责华东区和 CL\n\n## 偏好\n- 先给结论\n\n## 口径约定\n\n## 在做的事\n- 近期提问偏好：指标侧重同比\n',
   )
 })
 
@@ -29,8 +29,29 @@ test('rows written by older versions render under the section they belong to', (
   ])
   assert.equal(
     compose(entries),
-    '## 口径约定\n- 销售额不含税\n- 库存分配按 FEFO 原则\n- 默认按当年 YTD\n',
+    '## 称呼\n\n## 关于我\n\n## 偏好\n\n## 口径约定\n- 销售额不含税\n- 库存分配按 FEFO 原则\n- 默认按当年 YTD\n\n## 在做的事\n',
   )
+})
+
+test('every section is shown as soon as the document holds anything', () => {
+  assert.equal(compose([]), '')
+  assert.equal(
+    compose([entry('a', 'address', '称呼：罗总', '2026-08-01')]),
+    '## 称呼\n- 称呼：罗总\n\n## 关于我\n\n## 偏好\n\n## 口径约定\n\n## 在做的事\n',
+  )
+  assert.equal(
+    compose([entry('x', '汇报口径', '只看含税口径', '2026-08-01')]),
+    `${SECTION_ORDER.map((label) => `## ${label}\n\n`).join('')}## 汇报口径\n- 只看含税口径\n`,
+  )
+})
+
+test('reading marks the empty sections; the text handed to the editor does not', () => {
+  const entries = [entry('a', 'scope', '默认按当年 YTD', '2026-08-01')]
+  const shown = compose(entries, { placeholders: true })
+  assert.equal(shown.split(EMPTY_SECTION_NOTE).length - 1, SECTION_ORDER.length - 1)
+  assert.ok(shown.includes(`## 口径约定\n- 默认按当年 YTD`))
+  assert.ok(!compose(entries).includes(EMPTY_SECTION_NOTE))
+  assert.deepEqual(parse(compose(entries)), [{ category: 'convention', content: '默认按当年 YTD' }])
 })
 
 test('a document survives a round trip through compose and parse', () => {

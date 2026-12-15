@@ -250,7 +250,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       <div>
         <div class="eyebrow">管理</div>
         <h1>工具目录</h1>
-        <p>管理智能体工具和实验室连接。</p>
+        <p>管理智能体工具和子智能体配置。</p>
       </div>
       <div class="head-actions">
         <span class="count-chip">{{ items.length }} 个已注册</span>
@@ -260,7 +260,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 
     <router-link class="panel connection-entry" to="/lab-connection">
       <span class="tool-icon">连</span>
-      <span><strong>实验室连接</strong><small>选择 Bootcamp 或百炼，配置连接并测试；也可以开启演示数据。</small></span>
+      <span><strong>子智能体配置</strong><small>选择 Bootcamp 或百炼，配置连接并测试；也可以开启演示数据。</small></span>
       <span class="connection-cta">去配置 <span aria-hidden="true">→</span></span>
     </router-link>
 
@@ -325,10 +325,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
         <section v-if="current.registered" class="detail-block binding-block">
           <h3>请选择此工具绑定的 Chatbot 类型</h3>
           <div class="binding-choice">
-            <label class="check-field"><input v-model="bindingDraft" type="checkbox" value="lab" /><span>实验室</span></label>
+            <label class="check-field"><input v-model="bindingDraft" type="checkbox" value="lab" /><span>子智能体</span></label>
             <label class="check-field"><input v-model="bindingDraft" type="checkbox" value="xlsx" /><span>XLSX</span></label>
           </div>
-          <p class="binding-note">只绑定 XLSX 的工具装配到 XLSX 助手；勾选实验室或同时勾选时装配到实验室助手。</p>
+          <p class="binding-note">只绑定 XLSX 的工具装配到 XLSX 助手；勾选子智能体或同时勾选时装配到子智能体助手。</p>
         </section>
         <section class="detail-block">
           <h3>被哪些智能体使用</h3>

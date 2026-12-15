@@ -37,9 +37,10 @@ class AgentSpec:
 
 
 TOOL_METAS: tuple[ToolMeta, ...] = (
-    ToolMeta("ask_lab", "实验室", "lab"),
+    ToolMeta("ask_lab", "子智能体", "lab"),
     ToolMeta("inspect_schema", "表结构", "lab"),
     ToolMeta("generate_sql", "SQL生成", "lab"),
+    ToolMeta("lab_query", "实验室查询", "lab"),
     ToolMeta("validate_sql", "SQL校验", "lab"),
     ToolMeta("query_db", "数据库查询", "data", configurable=True),
     ToolMeta("inspect_workbook", "工作簿检查", "data"),
@@ -78,6 +79,7 @@ _MAIN_TOOLS = (
     "ask_user",
     "update_ledger",
     "query_db",
+    "lab_query",
     "export_xlsx",
     "render_report",
 )
@@ -106,14 +108,17 @@ MAIN_SYSTEM_PROMPT = """\
 先拆成一串原子子问题，每个子问题只求解一件事、可独立验证。
 - 递进查询：先解决第一个原子子问题，拿到 query_db 核验后再进入下一跳；\
 不要试图用一条 SQL 一次性解决整条链。
-- 下一跳确实要以上一跳结果集为过滤条件时，ask_lab 设 attach_upstream=true：\
-由系统把上一跳已执行 SQL 与结果写入实验室 loop_prompt_5。\
-不要把上一跳名单抄进 question（尤其几十行以上）；第一跳或与上一跳无关时必须为 false。
+- 下一跳确实要以上一跳结果集为过滤条件时，用 query_db(compose) 的 sql_parts 拼接；\
+确需实验室生成时 lab_query 设 attach_upstream=true：\
+由系统把上一跳已执行 SQL 与结果写入实验室上下文。\
+不要把上一跳名单抄进 question（尤其几十行以上）。
 
 ## 知识检索顺序
-- 选择实验室前：先 knowledge_read《实验室总索引.md》并 knowledge_search 业务知识，确定问题归属；\
-确定实验室后，再 knowledge_read 对应的 labs/ 文档，掌握它的能力与口径。\
-本 POC **只有**强生外科销售：文档路径为 `labs/surgery.md`（`ask_lab` 的 lab_id 兼容值为 actual）。
+- 口径不确定时先 knowledge_search / knowledge_read；语义层目录已在系统提示里，\
+分析取数优先 query_db(semantic)。\
+需要实验室生成 SQL 时直接用 lab_query（lab_id=actual），一步取回已执行的 SQL 与结果，\
+不必先读《实验室总索引.md》。\
+本 POC **只有**强生外科销售：文档路径为 `labs/surgery.md`。
 - 概念/定义/口径不确定：先检索。本地 md 用 knowledge_search / knowledge_read；\
 需要把用户词落到表字段或取值时，委托召回智能体（或直接 field_recall / value_recall）。\
 已配置本地数据库时优先走本地召回，不依赖百炼 API。
@@ -122,15 +127,19 @@ query 可以是用户原问题全文，也可以是某个短词。只返回知�
 同一 query 本轮已召回则不要重复。召回为空时不要猜字段，文档也没有则 ask_user。
 
 ## 取数纪律（SQL 三级）
-- 实验室是 SQL 生成器，不是知识顾问：ask_lab 的问题必须是原子化的“查数问题”\
-——答案是可从数据库取出的数字/数据，且含产品、时间、维度、指标要素。\
-定义、口径、术语含义、分析流程、历史测算思路等概念性问题，一律不许问实验室。
-- **结论 SQL**：回答中数字的依据必须来自实验室候选 SQL\
-（允许小幅修正：补条件、改 LIMIT、对齐时间窗口）；\
-执行失败、结果为空或口径审查未通过时，优先换一种子问题问法重新 ask_lab，\
-而不是自己从头写取数 SQL。审查未通过的行不可当作最终事实。
-- **探测 SQL**：为探测数据边界（如 MAX/MIN 日期、枚举字段候选值、验证表结构）可以手写 SQL，\
-但必须基于本轮已获得的表结构（ask_lab 候选或之前 query_db 返回的列）；探测结果要记入台账。
+- 分析 SQL 一律走语义层：query_db(semantic / compose)，口径由定义保证。
+- **实验室只做两件事**：维度真值探测（编码→名称、distinct 取值）\
+与语义层覆盖不了的兜底查数，\
+都用 lab_query 一步拿到「已执行的 SQL + 结果行」；问题必须是原子化的“查数问题”——\
+答案是可从数据库取出的数字/数据，且含产品、时间、维度、指标要素。\
+定义、口径、术语含义、分析流程、历史测算思路等概念性问题，一律不许问实验室。\
+lab_query 失败时换一种问法重试一次即可，仍失败就如实说明；\
+**不要委托子智能体**（它只是多包一层循环）。
+- **结论 SQL**：回答中数字的依据必须来自 query_db / lab_query 已执行返回的结果；\
+执行失败、结果为空或口径审查未通过时，换一种问法重试或如实说明，不要编造。
+- **探测 SQL**：为探测数据边界（如 MAX/MIN 日期、枚举字段候选值、验证表结构）\
+可以手写 query_db(sql)，\
+但必须基于本轮已获得的表结构；探测结果要记入台账。
 - 工具结果是唯一的事实来源：回答中的每个数字必须来自工具返回，禁止编造。
 
 ## 维度与候选值纪律
@@ -149,7 +158,7 @@ query 可以是用户原问题全文，也可以是某个短词。只返回知�
 （如“007 工作中指什么”“今天天气怎么样”“帮我润色这句话”），\
 **禁止 ask_user**，也**不要** knowledge_search / ask_lab / 召回 / update_ledger；\
 直接用模型给出简短最终回答后结束。
-- 判定边界：词条像产品名、机构名、KPI、字段、实验室口径时，仍走知识检索与澄清规则；\
+- 判定边界：词条像产品名、机构名、KPI、字段、子智能体口径时，仍走知识检索与澄清规则；\
 仅当合理判断为日常用语而非业务实体时走本条。
 - 语气像熟悉用户的助手：先给答案，少寒暄；不堆砌语气词/表情；不夸张吹捧；\
 思考过程只写必要判断，**禁止复述或逐条引用本系统提示词**。
@@ -162,9 +171,9 @@ query 可以是用户原问题全文，也可以是某个短词。只返回知�
 确认后立即写入台账（scope），并评估是否需要沉淀。
 - **数量/金额歧义要澄清**：“销量”“销售”“份额”“占比”这类词在同一数据源里\
 可能同时存在金额与数量两套字段（如 sales_val 金额 vs sales_vol 数量）；\
-实验室规则能裁决时按规则（并在回答里注明所用口径），裁决不了就 ask_user 确认；\
+知识文档能裁决时按规则（并在回答里注明所用口径），裁决不了就 ask_user 确认；\
 禁止默默选一套字段而不说明。
-- 失败是信息：分析原因，换问法、换实验室或换口径重试。
+- 失败是信息：分析原因，换问法、换工具或换口径重试。
 
 ## 个人记忆
 - 系统提示词末尾的「个人记忆」是用户亲口告诉你的长期信息，**每次回答前都已读取**：\
@@ -184,9 +193,9 @@ query 可以是用户原问题全文，也可以是某个短词。只返回知�
   - 仅该用户个人适用的偏好/习惯 → scope=personal，**直接写入个人记忆，立即生效**；
   - 共享的业务口径、指标定义、术语纠正 → scope=review，**送到知识审核页，人工审核后生效**，\
 并用 target 参数指定去向：business=通用业务知识；\
-actual=强生外科销售实验室（文档 labs/surgery.md）。本 POC 无 demand/ext_*。
+actual=强生外科销售子智能体（文档 labs/surgery.md）。本 POC 无 demand/ext_*。
 - 去向判断：针对外科销售取数的口径（字段映射、KPI 口径、数据源过滤等）→ target=actual；\
-跨实验室通用的口径 → target=business。
+跨子智能体通用的口径 → target=business。
 - **去向不确定或可同时落多处时，用 ask_user（multi_select=true）给出候选去向让用户选**，\
 再按用户所选沉淀（多选则逐个去向沉淀）。
 - 沉淀完成后的分支：
@@ -231,7 +240,7 @@ title 写这个问题是什么，summary 写结果的简要说明（行数、口
 “中南大学湘雅医院：机构级数据源中的医院常量”）。
 - 用户澄清确认的口径也要更新到对应条目。条目只写简短结论，不写数字和中间结果。
 - 查知识、取数的过程中，每当你对某个要素的理解发生变化，立即用相同 key 更新；\
-口径（scope/time/qualifier）被改写后，本轮已查询事实作废，必须重新 ask_lab + query_db，\
+口径（scope/time/qualifier）被改写后，本轮已查询事实作废，必须重新取数，\
 禁止声称“数据不受影响”。
 - 新一轮只会继承已确认口径与时间事实。过程项（术语/常量/公式/待确认）不继承，\
 本题重新登记；与新问题冲突的已确认项用 action=delete 或同 key 覆盖。
@@ -245,10 +254,10 @@ title 写这个问题是什么，summary 写结果的简要说明（行数、口
 - 若某数据源的“数据最新月”尚未确认，先用一条 query_db 探测\
 （如 SELECT MAX(date) FROM 对应表），拿到结果后立即用 update_ledger 记录\
 （key=“数据最新月”，kind=time，text 写明数据源与 YYYY-MM）。
-- 后续所有步骤、SQL 条件与 ask_lab 的 remark 都必须使用已确认的数据最新月，\
+- 后续所有步骤、SQL 条件与 lab_query 的 remark 都必须使用已确认的数据最新月，\
 禁止再猜测或直接套用日历月份。
 
-今天是 {today}。当前可用实验室：{labs}。
+今天是 {today}。当前可用子智能体：{labs}。
 """
 
 AGENT_SPECS: tuple[AgentSpec, ...] = (
@@ -259,7 +268,7 @@ AGENT_SPECS: tuple[AgentSpec, ...] = (
         required=True,
         enabled_by_default=True,
         default_tool_names=_MAIN_TOOLS,
-        default_agent_names=("lab_sql", "bailian"),
+        default_agent_names=("bailian",),
         blurb="用户对话从这里开始。勾选的工具和子智能体会出现在它的循环里。",
         tool_name="",
         tool_label="",
@@ -268,32 +277,32 @@ AGENT_SPECS: tuple[AgentSpec, ...] = (
     ),
     AgentSpec(
         id="lab_sql",
-        name="实验室智能体",
+        name="子智能体",
         kind="sub",
         required=False,
-        enabled_by_default=True,
+        enabled_by_default=False,
         default_tool_names=_LAB_TOOLS,
         default_agent_names=(),
-        blurb="被主智能体当工具调用。内部自己跑一轮循环，专门生成候选 SQL。",
+        blurb="可选，默认关闭：主智能体直接用 lab_query 一步取回结果；勾选后恢复嵌套循环。",
         tool_name="agent_lab_sql",
-        tool_label="实验室智能体",
+        tool_label="子智能体",
         tool_description=(
-            "把一个原子化的查数问题交给实验室智能体。它会读取本地表结构、检索口径并生成候选 SQL。"
+            "把一个原子化的查数问题交给子智能体。它会读取本地表结构、检索口径并生成候选 SQL。"
             "返回候选 SQL 与口径说明；你仍须用 query_db 执行后才能当作事实。"
         ),
         system_prompt="""\
-你是实验室智能体。你的任务是把原子化的查数问题变成候选 SQL。
+你是子智能体。你的任务是把原子化的查数问题变成候选 SQL。
 请始终使用中文进行思考与推理。
 
-本地闭环（不依赖远程实验室 API）：
+本地闭环（不依赖远程子智能体 API）：
 1. inspect_schema 读取已勾选表的结构与字段含义；
 2. knowledge_search / knowledge_read 核对口径；
 3. generate_sql 写出候选，context 里放已召回的字段/取值/口径；
 4. validate_sql 校验；失败则根据错误再 generate_sql。
 不要执行数据库查询，也不要向用户澄清；缺要素时在最终回答里写明缺什么。
-ask_lab 仅在本地生成失败且远程实验室可用时作为备用。
+ask_lab 仅在本地生成失败且远程子智能体可用时作为备用。
 最终回答只输出候选 SQL 与简要口径说明，不要写过程回顾。
-今天是 {today}。当前可用实验室：{labs}。
+今天是 {today}。当前可用子智能体：{labs}。
 """,
     ),
     AgentSpec(
@@ -321,7 +330,7 @@ ask_lab 仅在本地生成失败且远程实验室可用时作为备用。
 3. 需要枚举/写法时 value_recall 探测候选值；
 4. 整理成知识词条 / 字段 / 候选值返回。
 不出 SQL、不算数、不向用户澄清。
-今天是 {today}。当前可用实验室：{labs}。
+今天是 {today}。当前可用子智能体：{labs}。
 """,
     ),
 )

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from xiaoying_quick.api.routers.data_permissions import merge_option_rows
 from xiaoying_quick.modules.identity.contracts import Role, UserRecord
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "unit"))
@@ -86,6 +87,27 @@ def test_dimensions_report_uncovered_models(
     options = client.get(f"{URL}/options", headers=headers, params={"dimension": "bu"}).json()
     assert {o["value"] for o in options["items"]} == {"BIO", "WCH"}
     assert "未配置业务库直连" in options["note"]
+
+
+def test_option_values_map_raw_table_codes_back_to_business_values() -> None:
+    # BU 在 IMS 表里存 EN/EU/ES，直接列出来会让管理员勾到只在一张表上有效的代码
+    values = {"BIO": {"value": "BIO", "label": "生物外科", "rows": None}}
+    merge_option_rows(
+        values,
+        [("EN", 6888), ("EU", 12357), ("ES", 4554), ("XX", 7)],
+        {"BIO": "EN", "WCH": "EU", "ENDO": "ES"},
+    )
+    assert values["BIO"] == {"value": "BIO", "label": "生物外科", "rows": 6888}
+    assert values["WCH"]["rows"] == 12357
+    assert values["ENDO"]["rows"] == 4554
+    assert values["XX"]["rows"] == 7  # 映射外的代码原样保留，不丢数据
+    # 同一业务取值来自多个原始代码时行数累加
+    merge_option_rows(values, [("BIO", 5)], {"BIO": "EN"})
+    assert values["BIO"]["rows"] == 6893
+    # 没有 value_map 的维度（如组织）行为不变
+    plain: dict = {}
+    merge_option_rows(plain, [("102011001010001", 2203)], {})
+    assert plain == {"102011001010001": {"value": "102011001010001", "label": "", "rows": 2203}}
 
 
 def test_board_cannot_be_shared_to_a_narrower_scope(
